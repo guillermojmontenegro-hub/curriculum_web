@@ -100,9 +100,9 @@ export default async function HomePage({
     },
   ];
   return (
-    <main className="page-shell portfolio-shell">
+    <main id="inicio" className="page-shell portfolio-shell">
       <SiteHeader locale={locale} />
-      <section id="inicio" className="folio-hero" aria-labelledby="intro-title">
+      <section className="folio-hero" aria-labelledby="intro-title">
         <div className="city-print" aria-hidden="true" />
         <div className="folio-container">
           <p className="hero-role">
@@ -259,12 +259,10 @@ export default async function HomePage({
           <div className="folio-section-heading reveal">
             <h2>{t("Tecnologías", "Skills")}</h2>
           </div>
-          <div className="reveal">
-            <ExpertiseExplorer
-              groups={groups}
-              label={t("Explorar especialidades", "Explore expertise")}
-            />
-          </div>
+          <ExpertiseExplorer
+            groups={groups}
+            label={t("Explorar especialidades", "Explore expertise")}
+          />
         </div>
       </section>
 
@@ -343,17 +341,19 @@ export default async function HomePage({
               key={a.slug}
               href={withLocale(`/articulos/${a.slug}`, locale)}
             >
-              <Image
-                className="note-thumbnail"
-                src={`/api/article-preview/${a.slug}?variant=thumb`}
-                alt=""
-                width={220}
-                height={138}
-                unoptimized
-              />
+              <div className="note-cover">
+                <Image
+                  className="note-thumbnail"
+                  src={`/api/article-preview/${a.slug}?variant=thumb`}
+                  alt=""
+                  width={220}
+                  height={138}
+                  unoptimized
+                />
+              </div>
               <div>
                 <p className="eyebrow">
-                  {a.tags.slice(0, 2).join(" / ")} ·{" "}
+                  {a.tags.length > 0 && a.tags.slice(0, 2).join(" / ") + " · "}
                   {formatArticleDate(a.date, locale)}
                 </p>
                 <h3>{a.title}</h3>
@@ -391,7 +391,7 @@ export default async function HomePage({
       </section>
 
       <footer id="contacto" className="folio-contact">
-        <div className="folio-container">
+        <div className="folio-container reveal">
           <p className="eyebrow">
             {t("Disponible para nuevos proyectos", "Open to new projects")}
           </p>

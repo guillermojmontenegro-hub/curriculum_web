@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { MotionEffects } from "@/components/motion-effects";
 import "./globals.css";
 import "./portfolio.css";
+import "./motion.css";
 
 const themeInitializer = `
 (() => {

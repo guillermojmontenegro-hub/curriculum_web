@@ -14,15 +14,11 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         <Link
           href={withLocale("/", locale)}
           className="editorial-brand"
+          aria-label="Guillermo Montenegro"
           onClick={() => setOpen(false)}
         >
           <span className="monogram">
             gm<span>.</span>
-          </span>
-          <span>
-            Guillermo
-            <br />
-            Montenegro
           </span>
         </Link>
         <button
@@ -43,8 +39,9 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         >
           <nav aria-label={locale === "es" ? "Principal" : "Main"}>
             {[
-              ["/#experiencia", copy.nav.experience],
+              ["/#proyectos", locale === "es" ? "Proyectos" : "Projects"],
               ["/#skills", copy.nav.skills],
+              ["/#experiencia", copy.nav.experience],
               ["/articulos", copy.nav.articles],
               ["/consultoria", copy.nav.consulting],
               ["/#contacto", copy.nav.contact],
@@ -60,10 +57,15 @@ export function SiteHeader({ locale }: { locale: Locale }) {
           </nav>
           <div className="editorial-controls">
             <ThemeToggle
+              onClick={() => setOpen(false)}
               darkLabel={copy.themeToggleToDark}
               lightLabel={copy.themeToggleToLight}
             />
-            <LanguageToggle locale={locale} label={copy.localeSwitchLabel} />
+            <LanguageToggle
+              onClick={() => setOpen(false)}
+              locale={locale}
+              label={copy.localeSwitchLabel}
+            />
           </div>
         </div>
       </div>

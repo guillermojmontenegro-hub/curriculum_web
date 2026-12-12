@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { ExpertiseExplorer } from "@/components/expertise-explorer";
@@ -21,8 +22,8 @@ export default async function HomePage({
     {
       title: "AI Engineering",
       description: t(
-        "De probar modelos a conectar agentes con herramientas reales. Trabajo con LLMs, tool calling, MCP y workflows de automatización; también con modelos locales y fine tuning.",
-        "From experimenting with models to connecting agents with real tools. I work with LLMs, tool calling, MCP and automation workflows, as well as local models and fine tuning.",
+        "Con AIDZero pruebo cómo conectar agentes con herramientas a través de MCP. También trabajo con modelos locales y ajustes de modelos mediante LoRA.",
+        "With AIDZero I experiment with connecting agents to tools via MCP. I also work with local models and fine-tuning with LoRA.",
       ),
       tools: [
         "Python",
@@ -42,8 +43,8 @@ export default async function HomePage({
     {
       title: "Mobile",
       description: t(
-        "Mi recorrido empezó mucho antes de la IA. Desarrollo nativo Android e iOS, integración con servicios, persistencia local y arquitecturas pensadas para mantener y evolucionar una aplicación.",
-        "My work started long before AI. Native Android and iOS development, service integration, local persistence and architectures built to maintain and evolve an application.",
+        "Desarrollo aplicaciones nativas para Android e iOS. Trabajo tanto en las interfaces como en el almacenamiento local y la conexión con servicios web.",
+        "I build native Android and iOS apps, from the interface to local storage and web service integration.",
       ),
       tools: [
         "Kotlin",
@@ -101,100 +102,86 @@ export default async function HomePage({
   return (
     <main className="page-shell portfolio-shell">
       <SiteHeader locale={locale} />
-      <section
-        className="folio-container folio-hero"
-        aria-labelledby="intro-title"
-      >
-        <div className="folio-hero-copy reveal">
-          <p className="eyebrow">
-            <span className="status-dot" />
-            {t(
-              "Buenos Aires, Argentina · Disponible para nuevos proyectos",
-              "Buenos Aires, Argentina · Open to new projects",
-            )}
+      <section id="inicio" className="folio-hero" aria-labelledby="intro-title">
+        <div className="city-print" aria-hidden="true" />
+        <div className="folio-container">
+          <p className="hero-role">
+            {t("Ingeniero de software", "Software engineer")}
           </p>
           <h1 id="intro-title">
-            {t("El oficio de", "The craft of")}
+            Guillermo
             <br />
-            {t("hacer", "building")}
-            <br />
-            <em>software.</em>
+            Montenegro<span>.</span>
           </h1>
-          <p className="folio-intro">{p.summary}</p>
+          <p className="folio-intro">
+            {t(
+              "Desde 2010 desarrollo aplicaciones móviles y web. Hoy también trabajo con agentes de IA y automatización.",
+              "I’ve been building mobile and web apps since 2010. These days I also work with AI agents and automation.",
+            )}
+          </p>
           <div className="folio-actions">
             <a className="folio-button" href="#contacto">
-              {t("Conversemos", "Let’s talk")} <span aria-hidden="true">↗</span>
+              {t("Hablemos", "Let’s talk")}
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="M5 19 19 5M5 5h14v14" />
+              </svg>
             </a>
             <a
-              className="folio-text-link"
+              className="folio-download"
               href={`/assets/guillermo-montenegro-cv-${locale}.pdf`}
               download
             >
-              {t("Descargar CV", "Download CV")}{" "}
-              <span aria-hidden="true">↓</span>
+              {t("Descargar CV", "Download CV")}
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
             </a>
           </div>
+          <p className="local-time">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.6" />
+            </svg>
+            Buenos Aires, Argentina <LocalTime />
+          </p>
         </div>
-        <figure className="portrait-composition reveal">
-          <div className="portrait-frame">
-            <Image
-              src="/assets/guillermo-montenegro.jpg"
-              alt={p.name}
-              width={720}
-              height={900}
-              sizes="(max-width: 760px) 85vw, 40vw"
-              priority
-            />
-            <span className="portrait-label">MOBILE / WEB / AI</span>
-          </div>
-          <figcaption>
-            <span>Guillermo J. Montenegro</span>
-            <span>
-              {t("Ingeniería + curiosidad", "Engineering + curiosity")}
-            </span>
-          </figcaption>
-          <div className="portrait-note">
-            <span>2010 — 2026</span>
-            <p>
-              {t("Del primer producto", "From the first product")}
-              <br />
-              {t("al próximo desafío.", "to the next challenge.")}
-            </p>
-            <span aria-hidden="true">↙</span>
-          </div>
-        </figure>
-        <a className="folio-scroll" href="#proyectos">
-          {t("Una muestra de mi trabajo", "A look at my work")}{" "}
-          <span aria-hidden="true">↓</span>
-        </a>
       </section>
-
-      <div className="practice-strip">
-        <div className="folio-container">
-          <span>Android & iOS</span>
-          <i aria-hidden="true">✳</i>
-          <span>Web Full Stack</span>
-          <i aria-hidden="true">✳</i>
-          <span>AI Engineering</span>
-          <i aria-hidden="true">✳</i>
-          <span>{t("Automatización", "Automation")}</span>
-        </div>
-      </div>
 
       <section id="proyectos" className="folio-container folio-section">
         <div className="folio-section-heading reveal">
-          <p className="eyebrow">01 / {t("Trabajo", "Work")}</p>
-          <h2>
-            {t("Ideas que", "Ideas put")}
-            <br />
-            <em>{t("puse en práctica.", "into practice.")}</em>
-          </h2>
-          <p>
-            {t(
-              "Productos, herramientas y exploraciones. Una selección de lo que construí y de los problemas en los que trabajé.",
-              "Products, tools and explorations. A selection of what I’ve built and the problems I’ve worked on.",
-            )}
-          </p>
+          <h2>{t("Proyectos", "Projects")}</h2>
+          <a
+            href={p.contact.github}
+            className="folio-text-link"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Ver GitHub", "View GitHub")} ↗
+          </a>
         </div>
         <div className="folio-work-grid">
           <a
@@ -218,7 +205,6 @@ export default async function HomePage({
             </div>
             <div className="work-caption">
               <p className="eyebrow">
-                01 —{" "}
                 {t("Proyecto personal / Python", "Personal project / Python")}
               </p>
               <h3>
@@ -234,17 +220,13 @@ export default async function HomePage({
           </a>
           <article className="work-corporate reveal">
             <p className="eyebrow">
-              02 — {t("Experiencia corporativa", "Corporate experience")}
+              {t("Experiencia corporativa", "Corporate experience")}
             </p>
-            <h3>
-              {t("Software que llega", "Software that reaches")}
-              <br />
-              <em>{t("a la operación.", "daily operations.")}</em>
-            </h3>
+            <h3>Mobile Computing</h3>
             <p>
               {t(
-                "Proyectos realizados en Mobile Computing: desde aplicaciones móviles hasta servicios e interfaces web.",
-                "Projects delivered at Mobile Computing: from mobile applications to services and web interfaces.",
+                "Durante casi doce años trabajé en aplicaciones y servicios para estos clientes.",
+                "For nearly twelve years I worked on apps and services for these clients.",
               )}
             </p>
             <ul className="client-ledger">
@@ -275,18 +257,7 @@ export default async function HomePage({
       <section id="skills" className="expertise-section">
         <div className="folio-container folio-section">
           <div className="folio-section-heading reveal">
-            <p className="eyebrow">02 / {t("Especialidades", "Expertise")}</p>
-            <h2>
-              {t("Distintas herramientas.", "Different tools.")}
-              <br />
-              <em>{t("El mismo criterio.", "The same care.")}</em>
-            </h2>
-            <p>
-              {t(
-                "Elegir la tecnología es parte del trabajo. Hacé clic en cada área para conocer cómo la aplico.",
-                "Choosing the technology is part of the job. Select an area to see how I put it to work.",
-              )}
-            </p>
+            <h2>{t("Tecnologías", "Skills")}</h2>
           </div>
           <div className="reveal">
             <ExpertiseExplorer
@@ -302,16 +273,18 @@ export default async function HomePage({
         className="folio-container folio-section journey-section"
       >
         <div className="journey-heading reveal">
-          <p className="eyebrow">03 / {t("Recorrido", "Background")}</p>
-          <h2>
-            {t("La experiencia", "Experience")}
-            <br />
-            <em>{t("se construye.", "is built.")}</em>
-          </h2>
+          <Image
+            className="journey-photo"
+            src="/assets/guillermo-montenegro.jpg"
+            width={108}
+            height={108}
+            alt={p.name}
+          />
+          <h2>{t("Experiencia", "Experience")}</h2>
           <p>
             {t(
-              "De la calidad industrial al desarrollo de software, y de ahí a crear y liderar un área de I+D durante cuatro años.",
-              "From industrial quality to software development, then founding and leading an R&D area for four years.",
+              "Empecé en control de calidad industrial. En 2010 pasé al desarrollo de software y más adelante fundé el área de I+D de Mobile Computing, que dirigí durante cuatro años.",
+              "I started in industrial quality control. In 2010 I moved into software development and later founded the R&D team at Mobile Computing, which I led for four years.",
             )}
           </p>
           <a
@@ -351,14 +324,7 @@ export default async function HomePage({
 
       <section className="folio-container folio-section notes-section">
         <div className="folio-section-heading reveal">
-          <p className="eyebrow">
-            04 / {t("Notas de trabajo", "Working notes")}
-          </p>
-          <h2>
-            {t("También escribo", "I also write")}
-            <br />
-            <em>{t("lo que aprendo.", "what I learn.")}</em>
-          </h2>
+          <h2>{t("Últimos artículos", "Latest articles")}</h2>
           <Link
             className="folio-text-link"
             href={withLocale("/articulos", locale)}
@@ -371,13 +337,20 @@ export default async function HomePage({
           </Link>
         </div>
         <div className="folio-notes">
-          {articles.slice(0, 3).map((a, i) => (
+          {articles.slice(0, 3).map((a) => (
             <Link
               className="folio-note reveal"
               key={a.slug}
               href={withLocale(`/articulos/${a.slug}`, locale)}
             >
-              <span className="note-number">0{i + 1}</span>
+              <Image
+                className="note-thumbnail"
+                src={`/api/article-preview/${a.slug}?variant=thumb`}
+                alt=""
+                width={220}
+                height={138}
+                unoptimized
+              />
               <div>
                 <p className="eyebrow">
                   {a.tags.slice(0, 2).join(" / ")} ·{" "}
@@ -419,15 +392,10 @@ export default async function HomePage({
 
       <footer id="contacto" className="folio-contact">
         <div className="folio-container">
-          <div className="contact-topline">
-            <p className="eyebrow">05 / {t("Contacto", "Contact")}</p>
-            <span>Buenos Aires, Argentina</span>
-          </div>
-          <h2>
-            {t("¿Qué podemos", "What can we")}
-            <br />
-            <em>{t("construir juntos?", "build together?")}</em>
-          </h2>
+          <p className="eyebrow">
+            {t("Disponible para nuevos proyectos", "Open to new projects")}
+          </p>
+          <h2>{t("¿Hablamos?", "Let’s talk.")}</h2>
           <a className="contact-email" href={`mailto:${p.contact.email}`}>
             {p.contact.email}
             <span aria-hidden="true">↗</span>
@@ -462,7 +430,7 @@ export default async function HomePage({
                 </a>
               )}
             </div>
-            <a href="#intro-title">{t("Volver arriba", "Back to top")} ↑</a>
+            <a href="#inicio">{t("Volver arriba", "Back to top")} ↑</a>
           </div>
         </div>
       </footer>

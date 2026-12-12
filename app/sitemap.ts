@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { getAllArticleSlugs } from "@/lib/articles";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://example.com";
+  const baseUrl = "https://guillermojmontenegro.dev";
 
   const articleUrls = getAllArticleSlugs().map((slug) => ({
     url: `${baseUrl}/articulos/${slug}`,

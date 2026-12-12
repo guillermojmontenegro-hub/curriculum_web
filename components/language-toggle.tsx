@@ -19,7 +19,6 @@ export function LanguageToggle({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const nextLocale = locale === "es" ? "en" : "es";
-  const currentFlag = locale === "es" ? "🇬🇧" : "🇪🇸";
   const nextParams = new URLSearchParams(searchParams.toString());
 
   if (nextLocale === "en") {
@@ -36,14 +35,24 @@ export function LanguageToggle({
     <Link
       href={href}
       className="language-toggle"
-      aria-label={`Cambiar idioma a ${label}`}
-      title={`Cambiar idioma a ${label}`}
+      aria-label={locale === "es" ? `Cambiar a ${label}` : `Switch to ${label}`}
+      title={locale === "es" ? `Cambiar a ${label}` : `Switch to ${label}`}
       onClick={onClick}
     >
-      <span className="language-toggle-flag" aria-hidden="true">
-        {currentFlag}
-      </span>
-      <span>{label}</span>
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <ellipse cx="12" cy="12" rx="4" ry="10" />
+        <path d="M2 12h20" />
+      </svg>
+      {nextLocale.toUpperCase()}
     </Link>
   );
 }

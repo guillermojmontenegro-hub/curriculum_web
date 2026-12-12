@@ -18,6 +18,13 @@ const themeInitializer = `
 })();
 `;
 
+const newsreader = localFont({
+  src: "../public/assets/fonts/newsreader-latin.woff2",
+  weight: "200 800",
+  display: "swap",
+  variable: "--font-display",
+});
+
 const inter = localFont({
   src: "../public/assets/fonts/inter-latin.woff2",
   weight: "100 900",
@@ -59,7 +66,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${inter.variable} ${roboto.variable} ${spaceGrotesk.variable}`}
+      className={`${newsreader.variable} ${inter.variable} ${roboto.variable} ${spaceGrotesk.variable}`}
       suppressHydrationWarning
     >
       <body>

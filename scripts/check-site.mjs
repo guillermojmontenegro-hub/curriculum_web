@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 const base = process.argv[2] || 'http://localhost:3100';
 const checks = [
-  ['/', 'El oficio de'],
-  ['/?lang=en', 'The craft of'],
+  ['/', 'Ingeniero de software'],
+  ['/?lang=en', 'Software engineer'],
+  ['/assets/obelisco.webp', 'image/webp'],
+  ['/assets/puerto-madero.webp', 'image/webp'],
   ['/articulos', 'text/html'],
   ['/consultoria', 'text/html'],
   ['/assets/guillermo-montenegro-cv-es.pdf', 'application/pdf'],

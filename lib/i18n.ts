@@ -113,9 +113,9 @@ const dictionaries: Record<Locale, Dictionary> = {
     brandSubtitle: "IA aplicada, software y contenido técnico",
     nav: {
       experience: "Experiencia",
-      skills: "Skills",
+      skills: "Tecnologías",
       contact: "Contacto",
-      articles: "Leer articulos",
+      articles: "Artículos",
       consulting: "Consultoría",
     },
     home: {
@@ -245,7 +245,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       experience: "Experience",
       skills: "Skills",
       contact: "Contact",
-      articles: "Read articles",
+      articles: "Articles",
       consulting: "Consulting",
     },
     home: {

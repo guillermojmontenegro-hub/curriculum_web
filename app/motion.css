@@ -1,0 +1,282 @@
+/* Content enters once. Scenery follows the scroll in both directions. */
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-shell {
+    --settle: cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  /* Keep the hit areas and observer targets in their final positions. */
+  .motion-ready .portfolio-shell .reveal {
+    transform: none;
+    transition:
+      opacity 0.5s ease,
+      color 0.2s,
+      padding-left 0.2s;
+  }
+  .motion-ready .portfolio-shell .reveal:focus-within {
+    opacity: 1;
+    transition: none;
+  }
+
+  .folio-section-heading.is-visible h2,
+  .journey-heading.is-visible h2,
+  .folio-contact .is-visible h2 {
+    animation: lift-type 0.88s var(--settle) both;
+  }
+  .folio-section-heading.is-visible .folio-text-link,
+  .expertise-detail.is-visible,
+  .folio-credentials.is-visible > div,
+  .folio-contact .is-visible .contact-email {
+    animation: glide-up 0.8s 0.09s var(--settle) backwards;
+  }
+
+  .work-feature.is-visible .agent-diagram,
+  .work-corporate.is-visible {
+    animation: uncover-panel 0.95s var(--settle) backwards;
+  }
+  .work-feature:not(.is-visible) .diagram-connector::before {
+    animation-play-state: paused;
+  }
+  .work-feature.is-visible .agent-diagram > *,
+  .work-corporate.is-visible .client-ledger li,
+  .journey-entry.is-visible summary,
+  .expertise-options .is-visible {
+    animation: glide-up 0.75s var(--settle) backwards;
+  }
+  .work-feature.is-visible .agent-diagram > strong,
+  .client-ledger li:nth-child(2) {
+    --step: 1;
+  }
+  .work-feature.is-visible .diagram-outputs,
+  .client-ledger li:nth-child(3) {
+    --step: 2;
+  }
+  .client-ledger li:nth-child(4) {
+    --step: 3;
+  }
+  .work-feature.is-visible .agent-diagram > *,
+  .work-corporate.is-visible .client-ledger li {
+    animation-delay: calc(100ms + var(--step, 0) * 75ms);
+  }
+  @media (min-width: 761px) {
+    .work-corporate.is-visible {
+      animation-delay: 0.12s;
+    }
+    .expertise-detail.is-visible {
+      animation-delay: 0.15s;
+    }
+  }
+
+  .journey-heading.is-visible .journey-photo {
+    animation: open-iris 0.78s var(--settle) backwards;
+  }
+  .folio-note.is-visible .note-thumbnail {
+    animation: sweep-cover 0.9s var(--settle) backwards;
+  }
+  .folio-note.is-visible .note-cover + div {
+    animation: glide-up 0.8s 0.06s var(--settle) backwards;
+  }
+  .folio-contact .is-visible .contact-bottom {
+    animation: glide-up 0.8s 0.2s var(--settle) backwards;
+  }
+
+  @keyframes lift-type {
+    from {
+      clip-path: inset(-30% -10% 100%);
+      translate: 0 0.7em;
+    }
+    to {
+      clip-path: inset(-30% -10% -35%);
+      translate: 0 0;
+    }
+  }
+  @keyframes glide-up {
+    from {
+      opacity: 0;
+      translate: 0 1.35rem;
+    }
+  }
+  @keyframes uncover-panel {
+    from {
+      clip-path: inset(0 0 80%);
+      translate: 0 2rem;
+    }
+    to {
+      clip-path: inset(0);
+      translate: 0 0;
+    }
+  }
+  @keyframes open-iris {
+    from {
+      clip-path: circle(0%);
+    }
+    to {
+      clip-path: circle(51%);
+    }
+  }
+  @keyframes sweep-cover {
+    from {
+      clip-path: inset(0 95% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  /* Use the native scroll timelines. No wheel listeners or artificial delays. */
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 0% entry 100%) {
+    .editorial-header::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      pointer-events: none;
+      background: var(--accent);
+      transform-origin: left;
+      animation: reading-progress linear both;
+      animation-timeline: scroll(root);
+    }
+    @keyframes reading-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .folio-hero {
+      view-timeline-name: --cover;
+      --drift: min(10vw, 16vh);
+    }
+    .city-print {
+      animation:
+        print-in 1.35s ease-out both,
+        city-depth linear both;
+      animation-timeline: auto, --cover;
+      animation-range:
+        normal,
+        exit-crossing 0% exit-crossing 100%;
+    }
+    @keyframes city-depth {
+      to {
+        translate: 0 var(--drift);
+        scale: 1.09;
+      }
+    }
+
+    .expertise-section {
+      isolation: isolate;
+      position: relative;
+      background: transparent;
+      view-timeline-name: --skills;
+    }
+    .expertise-section::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--background-soft);
+      animation: spread-ink ease-out both;
+      animation-timeline: --skills;
+      animation-range: entry 0% entry 62%;
+    }
+    @keyframes spread-ink {
+      from {
+        transform: scaleX(0.74);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    /* Trace the career from one role to the next alongside the open entries. */
+    .journey-list {
+      position: relative;
+      padding-left: 1.7rem;
+      view-timeline-name: --career;
+    }
+    .journey-list::before,
+    .journey-list::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 5px;
+      width: 1px;
+      background: var(--line);
+    }
+    .journey-list::after {
+      background: var(--accent);
+      transform-origin: top;
+      animation: trace-path linear both;
+      animation-timeline: --career;
+      animation-range: cover 23% cover 77%;
+    }
+    .journey-entry {
+      position: relative;
+    }
+    .journey-entry::before {
+      content: "";
+      position: absolute;
+      left: calc(1px - 1.7rem);
+      top: 1.95rem;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px var(--background);
+      z-index: 1;
+    }
+    @keyframes trace-path {
+      from {
+        transform: scaleY(0);
+      }
+      to {
+        transform: scaleY(1);
+      }
+    }
+
+    .note-cover {
+      animation: slide-photo linear both;
+      animation-timeline: view();
+    }
+    @keyframes slide-photo {
+      from {
+        translate: 0 -6%;
+      }
+      to {
+        translate: 0 6%;
+      }
+    }
+
+    .folio-contact {
+      view-timeline-name: --night;
+    }
+    .folio-contact::before {
+      --water-shift: -14%;
+      animation: nightfall linear both;
+      animation-timeline: --night;
+      animation-range: entry 0% entry 100%;
+      transform-origin: right 25%;
+    }
+    @media (max-width: 760px) {
+      .folio-contact::before {
+        --water-shift: 5%;
+        transform-origin: right 12rem;
+      }
+    }
+    @keyframes nightfall {
+      from {
+        translate: 0 var(--water-shift);
+        scale: 1.12;
+        opacity: 0.5;
+      }
+      to {
+        translate: 0 0;
+        scale: 1;
+        opacity: 1;
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ export function ExpertiseExplorer({
       <div className="expertise-options" role="group" aria-label={label}>
         {groups.map((item, index) => (
           <button
+            className="reveal"
             key={item.title}
             type="button"
             aria-pressed={index === active}
@@ -30,7 +31,7 @@ export function ExpertiseExplorer({
       </div>
       <div
         id="expertise-detail"
-        className="expertise-detail"
+        className="expertise-detail reveal"
         aria-live="polite"
       >
         <div key={group.title} className="expertise-content">

@@ -17,7 +17,7 @@ export function MotionEffects() {
           }
         });
       },
-      { rootMargin: "0px 0px -8%", threshold: 0.08 },
+      { threshold: 0.01 },
     );
 
     const registerReveal = (element: HTMLElement) => {

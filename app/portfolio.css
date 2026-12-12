@@ -684,15 +684,18 @@ html[data-theme="dark"] .city-print {
 .folio-note:last-child {
   border-bottom: 1px solid var(--line);
 }
+.note-cover {
+  overflow: hidden;
+}
 .note-thumbnail {
-  aspect-ratio: 1.6;
+  aspect-ratio: 16 / 9;
   width: 100%;
   height: auto;
   object-fit: cover;
   transition: transform 0.4s;
 }
 .folio-note:hover .note-thumbnail {
-  transform: rotate(-2deg);
+  transform: scale(1.025);
 }
 .folio-note h3 {
   font-size: 1.5rem;
@@ -737,12 +740,22 @@ html[data-theme="dark"] .city-print {
   font-size: 0.78rem;
 }
 .folio-contact {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #001028;
+  color: #f3f0e8;
+  padding-block: 3rem 2rem;
+}
+.folio-contact::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background:
     linear-gradient(90deg, #001028 36%, transparent 69%),
     linear-gradient(transparent 55%, #001028 90%),
     #001028 url("/assets/puerto-madero.webp") right top / auto 100% no-repeat;
-  color: #f3f0e8;
-  padding-block: 3rem 2rem;
 }
 .folio-contact h2 {
   font-size: clamp(3rem, 7vw, 7rem);
@@ -829,24 +842,6 @@ html[data-theme="light"] .explorer-toolbar {
   .city-print {
     background-size: cover;
     background-position: 70% 40%;
-  }
-}
-@supports (animation-timeline: scroll()) {
-  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-    .city-print {
-      animation:
-        print-in 1.35s ease-out both,
-        skyline-shift linear both;
-      animation-timeline: auto, scroll(root);
-      animation-range:
-        normal,
-        0 75vh;
-    }
-    @keyframes skyline-shift {
-      to {
-        translate: 0 6vh;
-      }
-    }
   }
 }
 @media (max-width: 1100px) {
@@ -1036,9 +1031,8 @@ html[data-theme="light"] .explorer-toolbar {
     grid-template-columns: 1fr 1rem;
     gap: 1rem;
   }
-  .note-thumbnail {
+  .note-cover {
     grid-column: 1/-1;
-    aspect-ratio: 2.1;
   }
   .folio-note h3 {
     font-size: 1.2rem;
@@ -1073,7 +1067,7 @@ html[data-theme="light"] .explorer-toolbar {
   .diagram-outputs {
     gap: 0.8rem;
   }
-  .folio-contact {
+  .folio-contact::before {
     background-size:
       100% 100%,
       100% 100%,

@@ -1,0 +1,6 @@
+Package {
+    name: "pagina_curriculum"
+    version: "0.1.0"
+    entry: "pagina_curriculum.main"
+    deps: [Dep { name: "md", source: .Blood }, Dep { name: "html", source: .Blood }]
+}

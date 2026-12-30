@@ -1,0 +1,807 @@
+namespace pagina_curriculum
+
+// Artículos: frontmatter, render Markdown y URLs de assets. Transcripción de
+// `lib/articles.ts` (el original usa `marked` con `gfm: true, breaks: false`).
+//
+// Diferencias deliberadas con el original, documentadas en docs/ y el README:
+// - Las URLs de assets del original pasan por `/api/article-asset/<slug>/<ruta>`;
+//   aquí el generador copia los assets a `/assets/articles/<slug>/<ruta>` y el
+//   rewrite apunta directo al archivo estático.
+// - El sabor GFM del paquete `md` filtra (escapa) las etiquetas `<iframe>`
+//   incluso con `unsafe_html`, mientras que `marked` (gfm: true) las transmite
+//   tal cual. Los cinco artículos con tablas GFM obligan a usar GFM, así que
+//   `restore_iframe_tags` deshace ese escape específico después del render
+//   (contenido propio y verificado: el único HTML crudo existente es un par de
+//   `<iframe>`/`</iframe>`).
+// - Blood no trae regex: el parser de frontmatter, el tokenizer de arrays, el
+//   rewrite de `src="..."` y el match de previews se implementan con scanning.
+
+// Bytes ASCII relevantes para el scanning.
+const B_QUOTE: u8 = 34 // "
+const B_SQUOTE: u8 = 39 // '
+const B_COMMA: u8 = 44 // ,
+const B_LBRACK: u8 = 91 // [
+const B_RBRACK: u8 = 93 // ]
+const B_COLON: u8 = 58 // :
+const B_SPACE: u8 = 32
+
+pub struct ArticleMeta {
+    slug: str,
+    title: str,
+    date: str,
+    description: str,
+    author: str,
+    tags: Vec<str>,
+    preview_image_url: Option<str>,
+}
+
+pub struct Article {
+    slug: str,
+    title: str,
+    date: str,
+    description: str,
+    author: str,
+    tags: Vec<str>,
+    preview_image_url: Option<str>,
+    content_html: str,
+}
+
+/// Datos crudos del frontmatter. Los campos scalar son `Option` para distinguir
+/// "clave ausente" (el original deja `undefined` y aplica defaults) de "clave
+/// presente con valor".
+struct FrontmatterData {
+    title: Option<str>,
+    date: Option<str>,
+    description: Option<str>,
+    author: Option<str>,
+    tags: Vec<str>,
+    preview_image_url: Option<str>,
+}
+
+// ---------------------------------------------------------------------------
+// Scanning de bajo nivel
+// ---------------------------------------------------------------------------
+
+fn is_ascii_whitespace_byte(b: u8) -> bool {
+    b == B_SPACE || (b >= 9 && b <= 13)
+}
+
+fn is_key_char_byte(b: u8) -> bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95
+}
+
+/// Longitud del prefijo `[A-Za-z0-9_]+` al inicio de `line` (0 si no hay).
+fn key_prefix_len(line: str) -> u64 {
+    let i: u64 = 0
+    while i < line.len() && is_key_char_byte(line.byte(i)) {
+        i = i + 1
+    }
+    i
+}
+
+/// Equivalente a `/^[A-Za-z0-9_]+:\s*/`: una línea "clave:" termina la
+/// continuación de valores vacíos. `\s*` casa cero o más, así que basta que
+/// siga `:` tras la clave.
+fn is_key_line(line: str) -> bool {
+    let k = key_prefix_len(line)
+    k > 0 && k < line.len() && line.byte(k) == B_COLON
+}
+
+/// Equivalente a `/^([A-Za-z0-9_]+):\s*(.*)$/`: devuelve `(clave, valor)` con
+/// el valor ya trimeado. `.None` si la línea no casa.
+fn parse_entry(line: str) -> Option<(str, str)> {
+    if !is_key_line(line) {
+        return .None
+    }
+    let k = key_prefix_len(line)
+    let key = line[0..k].clone()
+    let value = std.text.trim(line[k + 1..line.len()])
+    .Some((key, value))
+}
+
+/// Equivalente a `parseScalarValue`: trim y remoción de comillas envolventes.
+fn parse_scalar_value(raw: str) -> str {
+    let value = std.text.trim(raw)
+    if value.len() >= 2 && value.starts_with("\"") && value.ends_with("\"") {
+        return value[1..value.len() - 1].clone()
+    }
+    if value.len() >= 2 && value.starts_with("'") && value.ends_with("'") {
+        return value[1..value.len() - 1].clone()
+    }
+    value
+}
+
+/// Equivalente a `parseArrayValue`. El original usa el regex
+/// `/"([^"]*)"|'([^']*)'|([^,\[\]\s][^,\[\]]*)/g`; acá se reproduce como
+/// scanner byte a byte (seguro en UTF-8: los bytes >= 0x80 nunca coinciden con
+/// los caracteres especiales ASCII). Divergencia menor: `\s` de JS incluye
+/// espacios Unicode; acá solo se tratan como separador los espacios ASCII.
+fn parse_array_value(raw: str) -> Vec<str> {
+    let normalized = std.text.replace(raw, "\r\n", " ")
+    normalized = std.text.replace(normalized, "\n", " ")
+    normalized = std.text.trim(normalized)
+
+    let items: Vec<str> = Vec.new()
+    let n = normalized.len()
+    let i: u64 = 0
+    while i < n {
+        let b = normalized.byte(i)
+
+        if b == B_QUOTE || b == B_SQUOTE {
+            // Alternativa citada: buscar la comilla de cierre.
+            let quote = normalized[i..i + 1]
+            let close = find_from_opt(normalized, quote, i + 1)
+            if close is .Some(end) {
+                let item = std.text.trim(normalized[i + 1..end])
+                if item.len() > 0 {
+                    items.push(item)
+                }
+                i = end + 1
+                continue
+            }
+            // Sin cierre: casa la alternativa desnuda (la comilla cuenta como
+            // primer carácter válido de token).
+        }
+
+        if b != B_COMMA && b != B_LBRACK && b != B_RBRACK && !is_ascii_whitespace_byte(b) {
+            // Token desnudo: hasta `,`, `[` o `]`.
+            let j = i
+            while j < n {
+                let bj = normalized.byte(j)
+                if bj == B_COMMA || bj == B_LBRACK || bj == B_RBRACK {
+                    break
+                }
+                j = j + 1
+            }
+            let item = std.text.trim(normalized[i..j])
+            if item.len() > 0 {
+                items.push(item)
+            }
+            i = j
+            continue
+        }
+
+        // Separador o espacio: avanzar.
+        i = i + 1
+    }
+    items
+}
+
+/// `indexOf` con semantics de Option: `.None` equivale a `-1`.
+fn find_from_opt(s: str, needle: str, from: u64) -> Option<u64> {
+    if from >= s.len() {
+        return .None
+    }
+    let sentinel = s.len()
+    let idx = try { std.text.find_from(s, needle, from)? } catch { std.NotFound {} => sentinel }
+    if idx == sentinel {
+        .None
+    } else {
+        .Some(idx)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Frontmatter
+// ---------------------------------------------------------------------------
+
+/// Transcripción de `parseFrontmatter`. Devuelve los datos crudos y el
+/// contenido Markdown restante.
+fn parse_frontmatter(file_content: str) -> (FrontmatterData, str) {
+    let data = FrontmatterData {
+        title: .None,
+        date: .None,
+        description: .None,
+        author: .None,
+        tags: Vec.new(),
+        preview_image_url: .None,
+    }
+
+    if !std.text.starts_with(file_content, "---") {
+        return (data, file_content.clone())
+    }
+
+    let closing = find_from_opt(file_content, "\n---", 3)
+    if closing is .None {
+        return (data, file_content.clone())
+    }
+    let closing_idx = closing.unwrap_or(0)
+
+    // slice(4, closing) con guard para closing < 4 (JS slice devuelve "").
+    let raw_frontmatter = if closing_idx < 4 {
+        ""
+    } else {
+        std.text.trim(file_content[4..closing_idx])
+    }
+    let content = std.text.trim_start(file_content[closing_idx + 4..file_content.len()])
+
+    let lines = std.text.lines(raw_frontmatter)
+    let index: u64 = 0
+    while index < lines.len() {
+        let line = lines[index]
+
+        if std.text.trim(line).len() == 0 {
+            index = index + 1
+            continue
+        }
+
+        let entry = parse_entry(line)
+        if entry is .None {
+            index = index + 1
+            continue
+        }
+        let (key, initial) = entry.unwrap_or(("", ""))
+        let value = initial
+
+        if value.len() == 0 {
+            // Valor vacío: consumir líneas de continuación hasta la próxima
+            // clave o el fin.
+            let buffer = std.text.Builder.new()
+            let j = index + 1
+            while j < lines.len() && !is_key_line(lines[j]) {
+                buffer.push_str(lines[j])
+                buffer.push_str("\n")
+                j = j + 1
+            }
+            value = std.text.trim(buffer.finish())
+            index = j
+        } else {
+            index = index + 1
+        }
+
+        if value.len() == 0 {
+            continue
+        }
+
+        let is_array = std.text.starts_with(value, "[")
+
+        if key == "tags" {
+            // El original asigna array solo si el valor empieza con `[`; un
+            // escalar termina en `data.tags` como string y `Array.isArray` lo
+            // descarta => tags vacíos.
+            if is_array {
+                data.tags = parse_array_value(value)
+            }
+        } else if key == "previewImageUrl" {
+            // typeof !== "string" si el valor era un array => undefined.
+            if is_array {
+                data.preview_image_url = .None
+            } else {
+                data.preview_image_url = .Some(parse_scalar_value(value))
+            }
+        } else if key == "title" {
+            data.title = .Some(field_string(value, is_array))
+        } else if key == "date" {
+            data.date = .Some(field_string(value, is_array))
+        } else if key == "description" {
+            data.description = .Some(field_string(value, is_array))
+        } else if key == "author" {
+            data.author = .Some(field_string(value, is_array))
+        }
+        // Claves desconocidas: el original las guarda pero nunca las lee.
+    }
+
+    (data, content)
+}
+
+/// `String(data[key])` para campos scalar: escalar tal cual, o array unido por
+/// comas (lo que hace JS al stringificar un array).
+fn field_string(value: str, is_array: bool) -> str {
+    if is_array {
+        std.text.join(parse_array_value(value), ",")
+    } else {
+        parse_scalar_value(value)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fechas y orden
+// ---------------------------------------------------------------------------
+
+/// Clave numérica `YYYYMMDD` para ordenar como `new Date(date)` del original.
+/// Fecha inválida => 0 (ordena al final en descendente).
+fn date_key(date: str) -> u64 {
+    if parse_iso_date(date) is .Some((year, month, day)) {
+        year * 10000 + month * 100 + day
+    } else {
+        0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Slugs y metas (lectura de disco)
+// ---------------------------------------------------------------------------
+
+/// Directorios de `Articulos/` ordenados como `localeCompare` ascendente.
+/// Con estos slugs (ASCII) equivale a orden case-insensitive; el orden por
+/// bytes difiere (`SROW` iría primero), por eso se compara en minúsculas.
+pub fn article_slugs() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let entries = std.sys.Fs.list("Articulos")?
+    let slugs: Vec<str> = Vec.new()
+    for entry in entries {
+        if entry.kind is .Dir {
+            slugs.push(entry.name.clone())
+        }
+    }
+    slugs.sort_by_key(|s| std.text.lower(s))
+    slugs
+}
+
+/// Lee `Articulos/<slug>/index.md` y arma meta + contenido. Falla `IoError` si
+/// falta el archivo (el original lanza "No existe el archivo requerido").
+fn parse_article(slug: str) -> (ArticleMeta, str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let index_path = std.path.join(std.path.join("Articulos", slug), "index.md")
+    let file_content = std.sys.Fs.read_text(index_path)?
+    let (fm, content) = parse_frontmatter(file_content)
+
+    let title = if fm.title is .Some(t) { t.clone() } else { slug.clone() }
+    let date = if fm.date is .Some(d) { d.clone() } else { "" }
+    let description = if fm.description is .Some(d) { d.clone() } else { "" }
+    let author = if fm.author is .Some(a) { a.clone() } else { "" }
+
+    let meta = ArticleMeta {
+        slug: slug.clone(),
+        title,
+        date,
+        description,
+        author,
+        tags: fm.tags,
+        preview_image_url: fm.preview_image_url,
+    }
+    (meta, content)
+}
+
+/// Todas las metas ordenadas por fecha descendente (estable, como
+/// `Array.prototype.sort` de ES2019).
+pub fn article_metas() -> Vec<ArticleMeta> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let slugs = article_slugs()?
+    let metas: Vec<ArticleMeta> = Vec.new()
+    for slug in slugs {
+        let (meta, _) = parse_article(slug)?
+        metas.push(meta)
+    }
+    metas.sort_by_key(|m| date_key(m.date))
+    // Inversión para descendente.
+    let ordered: Vec<ArticleMeta> = Vec.new()
+    let i: u64 = metas.len()
+    while i > 0 {
+        i = i - 1
+        ordered.push(metas[i].clone())
+    }
+    ordered
+}
+
+/// Equivalente a `getArticleBySlug`: `.None` si el artículo no existe (el
+/// original lanza y la página hace `notFound()`).
+pub fn article_by_slug(slug: str) -> Option<Article> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let index_path = std.path.join(std.path.join("Articulos", slug), "index.md")
+    if !std.sys.Fs.exists(index_path)? {
+        return .None
+    }
+    let (meta, content) = parse_article(slug)?
+    let content_html = render_article_html(content, slug)
+    .Some(Article {
+        slug: meta.slug,
+        title: meta.title,
+        date: meta.date,
+        description: meta.description,
+        author: meta.author,
+        tags: meta.tags,
+        preview_image_url: meta.preview_image_url,
+        content_html,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Render Markdown
+// ---------------------------------------------------------------------------
+
+/// Deshace el filtrado de etiquetas GFM del paquete `md` para `<iframe>`, que
+/// `marked` (gfm: true) transmite tal cual. Verificado: el único HTML crudo en
+/// los artículos es un par de `<iframe>`/`</iframe>`.
+fn restore_iframe_tags(html: str) -> str {
+    let out = std.text.replace(html, "&lt;iframe", "<iframe")
+    std.text.replace(out, "&lt;/iframe", "</iframe")
+}
+
+/// Renderiza el contenido Markdown de un artículo: GFM (necesario por las
+/// tablas), HTML crudo permitido (el iframe), sin ids en encabezados (marked no
+/// los agrega), más restore de iframe y rewrite de assets.
+pub fn render_article_html(content: str, slug: str) -> str {
+    let raw = md.to_html_with(
+        content,
+        md.Options { flavor: .Gfm, unsafe_html: true, heading_ids: false },
+    )
+    let restored = restore_iframe_tags(raw)
+    normalize_markdown_asset_urls(restored, slug)
+}
+
+// ---------------------------------------------------------------------------
+// URLs de assets
+// ---------------------------------------------------------------------------
+
+/// Caracteres que `encodeURIComponent` preserva: A-Z a-z 0-9 - _ . ! ~ * ' ( ).
+fn is_uri_unreserved(u: u32) -> bool {
+    (u >= 65 && u <= 90) || (u >= 97 && u <= 122) || (u >= 48 && u <= 57)
+        || u == 45 // -
+        || u == 95 // _
+        || u == 46 // .
+        || u == 33 // !
+        || u == 126 // ~
+        || u == 42 // *
+        || u == 39 // '
+        || u == 40 // (
+        || u == 41 // )
+}
+
+/// Equivalente exacto a `encodeURIComponent`: percent-encoding UTF-8 con
+/// hexadecimales mayúsculas.
+pub fn encode_uri_component(value: str) -> str {
+    let out = std.text.Builder.new()
+    for c in value.chars() {
+        let u: u32 = c
+        if is_uri_unreserved(u) {
+            out.push_char(c)
+        } else {
+            let bytes: Vec<u8> = Vec.new()
+            bytes.push_scalar(u)
+            for b in bytes {
+                out.push_str("%")
+                out.push_hex(b.to_u64(), 2, .Upper)
+            }
+        }
+    }
+    out.finish()
+}
+
+/// Path de asset por slug (prefijo del generador estático).
+pub fn article_asset_base(slug: str) -> str {
+    std.text.concat("/assets/articles/", encode_uri_component(slug))
+}
+
+/// Rewrite de `normalizeMarkdownAssetUrls`: cada `src="..."` relativo (no
+/// `http://`, `https://` ni `/...`) se reescribe a
+/// `/assets/articles/<slug>/<ruta>` con encoding por segmento.
+pub fn normalize_markdown_asset_urls(html: str, slug: str) -> str {
+    let base = article_asset_base(slug)
+    let out = std.text.Builder.new()
+    let n = html.len()
+    let cursor: u64 = 0
+    let done = false
+    while !done {
+        let found = find_from_opt(html, "src=\"", cursor)
+        if found is .None {
+            out.push_str(html[cursor..n])
+            done = true
+        } else {
+            let found_idx = found.unwrap_or(0)
+            let vstart = found_idx + 5
+            let close = find_from_opt(html, "\"", vstart)
+            if close is .None {
+                // Sin comilla de cierre: el regex original tampoco casa.
+                out.push_str(html[cursor..n])
+                done = true
+            } else {
+                let close_idx = close.unwrap_or(0)
+                let value = html[vstart..close_idx]
+                out.push_str(html[cursor..found_idx])
+                if value.len() == 0
+                    || value.starts_with("http://")
+                    || value.starts_with("https://")
+                    || value.starts_with("/")
+                {
+                    // Lookahead negativo del original: dejar tal cual.
+                    out.push_str(html[found_idx..close_idx + 1])
+                } else {
+                    out.push_str("src=\"")
+                    out.push_str(base)
+                    out.push_str("/")
+                    out.push_str(encode_asset_path(value))
+                    out.push_str("\"")
+                }
+                cursor = close_idx + 1
+            }
+        }
+    }
+    out.finish()
+}
+
+/// Codifica cada segmento del path por separado y los une con `/`.
+fn encode_asset_path(path: str) -> str {
+    let parts = std.text.split(path, "/")
+    let out = std.text.Builder.new()
+    let count = parts.len()
+    let i: u64 = 0
+    while i < count {
+        if i > 0 {
+            out.push_str("/")
+        }
+        out.push_str(encode_uri_component(parts[i]))
+        i = i + 1
+    }
+    out.finish()
+}
+
+// ---------------------------------------------------------------------------
+// Previews
+// ---------------------------------------------------------------------------
+
+fn preview_extension_ok(lowered: str) -> bool {
+    lowered.ends_with(".png") || lowered.ends_with(".jpg") || lowered.ends_with(".jpeg") || lowered.ends_with(".webp")
+}
+
+/// `/^preview-thumb\.(png|jpg|jpeg|webp)$/i`. El prefijo `preview-thumb.`
+/// ocupa 14 bytes (índices 0..13, con el punto en 13), así que la extensión
+/// con punto se toma desde el índice 13.
+fn is_thumb_name(name: str) -> bool {
+    let lowered = std.text.lower(name)
+    std.text.starts_with(lowered, "preview-thumb.") && lowered.len() > 14 && preview_extension_ok(lowered[13..lowered.len()])
+}
+
+/// `/^preview\.(png|jpg|jpeg|webp)$/i`. El prefijo `preview.` ocupa 8 bytes
+/// (índices 0..7, con el punto en 7), así que la extensión con punto se toma
+/// desde el índice 7.
+fn is_preview_name(name: str) -> bool {
+    let lowered = std.text.lower(name)
+    std.text.starts_with(lowered, "preview.") && lowered.len() > 8 && preview_extension_ok(lowered[7..lowered.len()])
+}
+
+/// Equivalente a `findPreviewAssetPath` pero devuelve solo el nombre de
+/// archivo (el generador lo copia bajo `/assets/articles/<slug>/`). `None` si
+/// no hay preview.
+pub fn find_preview_file(slug: str, want_thumb: bool) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let article_dir = std.path.join("Articulos", slug)
+    if !std.sys.Fs.exists(article_dir)? {
+        return .None
+    }
+    let entries = std.sys.Fs.list(article_dir)?
+    let thumb_match: Option<str> = .None
+    let preview_match: Option<str> = .None
+    for entry in entries {
+        if thumb_match is .None && is_thumb_name(entry.name) {
+            thumb_match = .Some(entry.name.clone())
+        }
+        if preview_match is .None && is_preview_name(entry.name) {
+            preview_match = .Some(entry.name.clone())
+        }
+    }
+    if want_thumb {
+        if thumb_match is .Some(t) {
+            .Some(t)
+        } else {
+            preview_match
+        }
+    } else {
+        preview_match
+    }
+}
+
+/// URL del preview de un artículo (thumb o default) bajo el prefijo estático.
+pub fn article_preview_url(slug: str, want_thumb: bool) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    // `?` propaga el IoError; el Option resultante se desempaqueta a mano.
+    let file = match find_preview_file(slug, want_thumb)? {
+        .Some(f) => f
+        .None => return .None
+    }
+    .Some(std.text.concat(std.text.concat(article_asset_base(slug), "/"), encode_uri_component(file)))
+}
+
+/// URL canónica de la página de un artículo según locale.
+pub fn article_url(slug: str, locale: Locale) -> str {
+    locale_url(std.text.concat("/articulos/", slug), locale)
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test "parse entry y key lines" {
+    assert is_key_line("title: hola")
+    assert is_key_line("tags:")
+    assert is_key_line("previewImageUrl: x")
+    assert !is_key_line("texto suelto")
+    assert !is_key_line(": raro")
+    assert !is_key_line("foo bar: baz")
+
+    assert parse_entry("title: Hola mundo") is .Some(("title", "Hola mundo"))
+    assert parse_entry("date:   2025-01-02") is .Some(("date", "2025-01-02"))
+    assert parse_entry("author:") is .Some(("author", ""))
+    assert parse_entry("description: a: b") is .Some(("description", "a: b"))
+    assert parse_entry("sin dos puntos") is .None
+}
+
+test "scalar y array values" {
+    assert parse_scalar_value("\"con comillas\"") == "con comillas"
+    assert parse_scalar_value("'simples'") == "simples"
+    assert parse_scalar_value("  crudo  ") == "crudo"
+    assert parse_scalar_value("\"\"") == ""
+
+    let a: Vec<str> = ["llm", "determinism", "temperature"]
+    assert parse_array_value("[\"llm\", \"determinism\", \"temperature\"]") == a
+    let b: Vec<str> = ["a", "b", "c"]
+    assert parse_array_value("['a', b, c]") == b
+    let c: Vec<str> = ["a", "b"]
+    assert parse_array_value("[a, b]") == c
+    let d: Vec<str> = []
+    assert parse_array_value("[]") == d
+    let e: Vec<str> = ["uno", "dos"]
+    assert parse_array_value("[ \"uno\", \"dos\" ]") == e
+}
+
+test "frontmatter basico" {
+    let src = "---\ntitle: \"Mi titulo\"\ndate: \"2025-09-19\"\ndescription: \"Desc\"\nauthor: \"gontenegro\"\ntags: [\"a\", \"b\"]\npreviewImageUrl: \"preview.jpg\"\n---\nContenido aqui\n"
+    let (fm, content) = parse_frontmatter(src)
+    match fm.title {
+        .Some(t) => assert t == "Mi titulo"
+        .None => assert false
+    }
+    match fm.date {
+        .Some(d) => assert d == "2025-09-19"
+        .None => assert false
+    }
+    assert fm.tags.len() == 2
+    assert fm.tags[0] == "a"
+    match fm.preview_image_url {
+        .Some(p) => assert p == "preview.jpg"
+        .None => assert false
+    }
+    assert content == "Contenido aqui\n"
+}
+
+test "frontmatter ausente y continuacion" {
+    let (fm, content) = parse_frontmatter("Solo contenido\n")
+    assert fm.title is .None
+    assert content == "Solo contenido\n"
+
+    // El original solo consume continuación cuando el valor inicial está
+    // vacío: con valor presente, las líneas siguientes que no son clave se
+    // descartan.
+    let src = "---\ndescription: linea uno\n  linea dos\ntitle: t\n---\nx\n"
+    let (fm2, content2) = parse_frontmatter(src)
+    match fm2.description {
+        .Some(d) => assert d == "linea uno"
+        .None => assert false
+    }
+    match fm2.title {
+        .Some(t) => assert t == "t"
+        .None => assert false
+    }
+    assert content2 == "x\n"
+
+    // Valor vacío: la continuación sí se consume hasta la próxima clave.
+    // Como en el original (`buffer.join("\n").trim()`), solo se triman los
+    // extremos: la sangría interior se conserva.
+    let src3 = "---\ndescription:\n  linea uno\n  linea dos\ntitle: t\n---\nx\n"
+    let (fm3, _) = parse_frontmatter(src3)
+    match fm3.description {
+        .Some(d) => assert d == "linea uno\n  linea dos"
+        .None => assert false
+    }
+
+    // Cierre inmediato "---\n---": sin frontmatter.
+    let (fm3, content3) = parse_frontmatter("---\n---\nx")
+    assert fm3.title is .None
+    assert content3 == "x"
+}
+
+test "encode uri component" {
+    assert encode_uri_component("functionApprox.png") == "functionApprox.png"
+    assert encode_uri_component("a b") == "a%20b"
+    assert encode_uri_component("héllo") == "h%C3%A9llo"
+    assert encode_uri_component("a~b!c*d'e(f)g-h_i.j") == "a~b!c*d'e(f)g-h_i.j"
+    assert encode_uri_component("SROW") == "SROW"
+}
+
+test "rewrite asset urls" {
+    let html = "<p><img src=\"functionApprox.png\" alt=\"x\" /></p>"
+    let out = normalize_markdown_asset_urls(html, "model-as-function")
+    assert out == "<p><img src=\"/assets/articles/model-as-function/functionApprox.png\" alt=\"x\" /></p>"
+
+    let html2 = "<iframe src=\"https://drive.google.com/x\" width=\"640\"></iframe>"
+    assert normalize_markdown_asset_urls(html2, "srow") == html2
+
+    let html3 = "<img src=\"/local.png\" /><img src=\"http://a.dev/x.png\" />"
+    assert normalize_markdown_asset_urls(html3, "srow") == html3
+
+    let html4 = "<img src=\"img/sub foto.png\" />"
+    assert normalize_markdown_asset_urls(html4, "srow") == "<img src=\"/assets/articles/srow/img/sub%20foto.png\" />"
+}
+
+test "restore iframe tags" {
+    let escaped = "&lt;iframe src=\"https://x.dev/a\" width=\"640\">x&lt;/iframe>"
+    let out = restore_iframe_tags(escaped)
+    assert out == "<iframe src=\"https://x.dev/a\" width=\"640\">x</iframe>"
+}
+
+test "date key" {
+    assert date_key("2025-09-19") == 20250919
+    assert date_key("2026-04-08") == 20260408
+    assert date_key("mala") == 0
+}
+
+test "nombres de preview" {
+    assert is_thumb_name("preview-thumb.webp")
+    assert is_thumb_name("preview-thumb.PNG")
+    assert !is_thumb_name("preview.png")
+    assert !is_thumb_name("preview-thumb.gif")
+    assert is_preview_name("preview.jpg")
+    assert is_preview_name("Preview.WEBP")
+    assert !is_preview_name("preview-thumb.webp")
+    assert !is_preview_name("preview.gif")
+}
+
+test "articulos reales: slugs y metas" {
+    provide { std.sys.SystemFs } {
+        let slugs = article_slugs()?
+        assert slugs.len() == 7
+        assert slugs[0] == "basic-handbook-local-LM"
+        assert slugs[5] == "SROW"
+
+        let metas = article_metas()?
+        // Orden por fecha descendente (verificado contra node).
+        assert metas[0].slug == "pasado-presente-y-futuro-llms"
+        assert metas[1].slug == "model-as-function"
+        assert metas[2].slug == "tool-calling"
+        assert metas[6].slug == "new-paradigm-sketch"
+        assert metas[0].title == "Pasado, presente y futuro -> LLMs"
+        assert metas[1].date == "2025-12-24"
+
+        // Previews: todos los artículos tienen thumb y default.
+        for meta in metas {
+            let thumb = find_preview_file(meta.slug, true)?
+            if thumb is .None {
+                assert false
+            }
+            let default = find_preview_file(meta.slug, false)?
+            if default is .None {
+                assert false
+            }
+            let url = article_preview_url(meta.slug, true)?
+            if url is .Some(u) {
+                assert std.text.starts_with(u, "/assets/articles/")
+            } else {
+                assert false
+            }
+        }
+    }
+}
+
+test "articulo real: render con iframe" {
+    provide { std.sys.SystemFs } {
+        let article = article_by_slug("deterministic-LLM")?
+        if article is .Some(a) {
+            assert a.title == "Determinism in LLMs"
+            assert a.tags.len() == 5
+            // El iframe sobrevive el render GFM (marked lo transmite tal cual).
+            assert a.content_html.contains("<iframe src=\"https://drive.google.com/")
+            assert !a.content_html.contains("&lt;iframe")
+            // Tablas GFM renderizadas.
+            assert a.content_html.contains("<table")
+        } else {
+            assert false
+        }
+    }
+}
+
+test "articulo real: asset del cuerpo reescrito" {
+    provide { std.sys.SystemFs } {
+        let article = article_by_slug("model-as-function")?
+        if article is .Some(a) {
+            assert a.content_html.contains("src=\"/assets/articles/model-as-function/functionApprox.png\"")
+            assert !a.content_html.contains("src=\"functionApprox.png\"")
+        } else {
+            assert false
+        }
+    }
+}
+
+test "articulo inexistente" {
+    provide { std.sys.SystemFs } {
+        let nope = article_by_slug("no-existe")?
+        if nope is .None {
+            assert true
+        } else {
+            assert false
+        }
+    }
+}

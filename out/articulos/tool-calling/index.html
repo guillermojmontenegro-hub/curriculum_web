@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tools for LLMs step by step | Guillermo Montenegro</title>
+<meta name="description" content="Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning." />
+<meta property="og:title" content="Tools for LLMs step by step" />
+<meta property="og:description" content="Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning." />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Menú de navegación" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Principal"><a href="/#proyectos">Proyectos</a><a href="/#skills">Tecnologías</a><a href="/#experiencia">Experiencia</a><a href="/articulos">Artículos</a><a href="/consultoria">Consultoría</a><a href="/#contacto">Contacto</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Cambiar a modo oscuro" data-light-label="Cambiar a modo claro" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/en/articulos/tool-calling" class="language-toggle" aria-label="Cambiar a English" title="Cambiar a English"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>EN</a></div></div></div></header><section class="container page-intro reveal"><a href="/articulos" class="back-link">← Volver a articulos</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Articulo técnico propio</p><h1 class="page-title">Tools for LLMs step by step</h1><p class="page-copy">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p><div class="meta-row spacious-meta"><span>29 de septiembre de 2025</span><span>Escrito por Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/tool-calling/preview.jpg" alt="Preview de Tools for LLMs step by step" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><h1>Introduction</h1>
+<p>Large language models (LLM) contribute to productivity when they operate as <strong>Agents</strong>. An agent, among other things, is defined by its ability to use tools.</p>
+<p>“<strong>Tools</strong>” are nothing more nor less than small pieces of code that can execute something on a computer; they can range from reading emails to executing command‑line instructions.</p>
+<p>To understand how tool‑calling works in agents we will go from the naive solution level to the most commonly used solution level.</p>
+<ol>
+<li><strong>Level 1 – Basic tool invocation</strong> – a single call wrapped in JSON, with post‑processing of the response.</li>
+<li><strong>Level 2 – Streaming inference &amp; on‑the‑fly parsing</strong> – the model detects a tool request mid‑generation and swaps it out for the tool’s output, enabling multiple calls within one conversation.</li>
+<li><strong>Level 3 – Special tokens &amp; fine‑tuning</strong> – shaping the model’s token distribution so it learns to emit well‑formed tool calls reliably.</li>
+</ol>
+<hr />
+<h2>The System Prompt and the declaration of the Toolbox</h2>
+<p>The <strong>system message</strong> is the first piece of context the model receives. It tells the LLM <em>what it can do</em> and <em>how it should format</em> its tool calls. A typical pattern looks like this:</p>
+<pre><code class="language-text">You are an assistant equipped with the following tools. When you need external information, call a tool by outputting a JSON object that matches one of the schemas below. Do not add any extra text before or after the JSON.
+
+Tool definitions:
+- `search_web(query: string) -&gt; string` – returns the top search result as plain text.
+- `read_file(path: string) -&gt; string` – reads a local file and returns its contents.
+- `write_file(path: string, content: string) -&gt; string` – writes content to a file and confirms success.
+
+When you have gathered all needed information, respond to the user in natural language. If no tool is required, answer directly.
+</code></pre>
+<p>The system prompt does three things:</p>
+<ol>
+<li><strong>Enumerates tools</strong> (name, parameters, return type).</li>
+<li><strong>Specifies the exact JSON schema</strong> the model must emit.</li>
+<li><strong>Sets a behavioural rule</strong> – <em>only output JSON when calling a tool</em>.</li>
+</ol>
+<hr />
+<h2>Level 1 – Naive Tool Call</h2>
+<p>In this level, the model must identify when it needs to use a tool and generate a JSON block describing the call. The model's response is parsed by extracting that JSON, the indicated functions are executed, and then the model is invoked again with the results to produce the final answer for the user. There is no capability to chain dependent calls within the same turn; each tool is called independently.</p>
+<h3>How it works</h3>
+<pre><code class="language-python">messages = [
+    {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: SYSTEM_PROMPT},
+    {&quot;role&quot;: &quot;user&quot;,   &quot;content&quot;: user_query}
+]
+
+# 1. The model generates a JSON with the required tool(s)
+response = llm.chat(messages)
+tool_calls = json.loads(response[&quot;content&quot;]).get(&quot;tools&quot;, [])
+
+# 2. Execute each tool (this can be done in parallel)
+results = []
+for call in tool_calls:
+    results.append(execute_tool(call))
+
+# 3. Add the results to the history and get the final response
+for r in results:
+    messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: f&quot;Tool result: {r}&quot;})
+final = llm.chat(messages)
+print(final[&quot;content&quot;])
+
+</code></pre>
+<h3>Example</h3>
+<p>User asks: <em>&quot;What is double the time that has passed since the pyramids were built?&quot;</em>
+To answer, the model needs two independent tools:</p>
+<ol>
+<li>search_web(query) – returns the number of years since the pyramids were constructed.</li>
+<li>calculator(expression) – computes twice that number.
+In Level 1 the model cannot chain calls (use the output of search_web as input to calculator) because each call is processed in a separate turn and the model lacks the previous result. Therefore it must emit <strong>both tool calls at once</strong>, run them in parallel, and then combine the results:</li>
+</ol>
+<pre><code class="language-json">{
+  &quot;tools&quot;: [
+    {
+      &quot;name&quot;: &quot;search_web&quot;,
+      &quot;arguments&quot;: { &quot;query&quot;: &quot;years since the pyramids were built&quot; }
+    },
+    {
+      &quot;name&quot;: &quot;calculator&quot;,
+      &quot;arguments&quot;: { &quot;expression&quot;: &quot;2 * &lt;RESULT_OF_SEARCH&gt;&quot; }
+    }
+  ]
+}
+</code></pre>
+<p>This example cannot be solved at this level; it will require another tool call in order to pass the result from the first tool to the second.</p>
+<hr />
+<h2>Level 2 – Streaming Inference &amp; Multi‑Tool Chaining</h2>
+<p>Enable the code to detect a tool request <em>mid‑generation</em>, replace it instantly with the tool’s output, and continue generating without waiting for a full turn. This is essential for real‑time assistants and reduces resources usage.</p>
+<h3>How It Works</h3>
+<ol>
+<li><strong>Token‑level streaming</strong> – The LLM emits tokens one by one (or in small batches).</li>
+<li><strong>Parser hook</strong> – After each token batch, the orchestrator checks whether the output so far forms a valid JSON tool call.</li>
+<li><strong>Immediate substitution</strong> – As soon as a complete JSON object is recognized, the stream pauses, the tool runs, and its result is injected back into the token stream.</li>
+<li><strong>Resume generation</strong> – The model continues from that point, now conditioned on the newly inserted information.</li>
+</ol>
+<h3>How it works</h3>
+<pre><code class="language-python">stream = llm.stream_chat(messages)   # generator yielding token batches
+buffer = &quot;&quot;
+for chunk in stream:
+    buffer += chunk                     # accumulate tokens
+    if is_complete_json(buffer):       # custom detection logic
+        call = json.loads(extract_json(buffer))
+        result = execute_tool(call)    # run the appropriate function
+        # Replace the JSON fragment with a formatted tool‑result token block
+        buffer = replace_json_with_result(buffer, result)
+        # Feed the updated context back to the model and continue streaming
+        stream = llm.continue_stream(buffer)
+    else:
+        yield chunk   # forward tokens to user as they arrive
+</code></pre>
+<h3>Multi‑Tool Example</h3>
+<p>User: <em>&quot;Summarize the latest news about renewable energy and give me a CSV of the top three companies mentioned.&quot;</em></p>
+<ol>
+<li>Model starts generating, detects it needs search_web → tool call inserted.</li>
+<li>After receiving search results, model decides to invoke write_file to create a temporary CSV, then calls read_file to fetch it for inclusion in the final answer.</li>
+<li>All three calls happen <strong>within the same streaming session</strong>, each time swapping JSON for concrete data before proceeding.</li>
+</ol>
+<p>The key advantage is <em>fluid interaction</em>: the user sees the assistant think out loud, and the system reacts instantly whenever external knowledge is required.</p>
+<hr />
+<h2>Level 3 – Special Tokens and Fine‑Tuning</h2>
+<h3>Why Use Special Tokens?</h3>
+<p>Even if the system prompt is perfect, a base LLM can generate unexpected text before invoking a tool (extra commentary, incorrect formatting, etc.). With reserved tokens we can force the model to explicitly mark each request and its result, turning it into a deterministic API client.
+This is why APIs require the tools to be defined separately. This is because, internally, state-of-the-art models use their own response structures like Harmony does for OpenAI.</p>
+<h3>Token Design</h3>
+<pre><code class="language-text">&lt;|assistant_thought|&gt;   # internal reasoning, never shown to the user
+&lt;|tool_start|&gt;
+&lt;|tool_name|&gt;search_web&lt;/|tool_name|&gt;
+&lt;|arg|&gt;query=Tokyo weather today&lt;/|arg|&gt;
+&lt;|tool_end|&gt;
+
+&lt;|tool_result_start|&gt;
+result: 22 °C, partly cloudy
+&lt;|tool_result_end|&gt;
+&lt;|assistant_thought|&gt;` – internal thought block of the assistant.
+&lt;|tool_start|&gt;` / `&lt;|tool_end|&gt;` – delimit a tool call. Inside, the tool name and its arguments are specified with sub‑tokens.
+&lt;|tool_name|&gt;` – indicates which tool should be executed.
+&lt;|arg|&gt;` – defines an argument; the internal format is `key=value`. Multiple `&lt;|arg|&gt;` tokens can appear if the tool needs more parameters.
+&lt;|tool_result_start|&gt;` / `&lt;|tool_result_end|&gt;` – wrap the result returned by the tool before the model continues generating.
+</code></pre>
+<p>The orchestrator only needs to look for the delimiters &lt;|tool_start|&gt; and &lt;|tool_end|&gt;, extract the name and arguments, run the corresponding tool, and replace the whole block with the result‑token pair.</p>
+<h3>Fine‑Tuning Procedure</h3>
+<ol>
+<li>
+<p><strong>Data Collection</strong> – Build a corpus of conversations where every turn that requires external information is annotated with the special tokens described above.</p>
+</li>
+<li>
+<p><strong>Example Format (plain text, no JSON):</strong></p>
+</li>
+</ol>
+<pre><code class="language-text">&lt;|system|&gt;You are an assistant that can browse the web.&lt;/|system|&gt;
+User: What’s the weather in Tokyo?
+Assistant: &lt;|assistant_thought|&gt;Need current forecast.&lt;|tool_start|&gt;
+&lt;|tool_name|&gt;search_web&lt;/|tool_name|&gt;
+&lt;|arg|&gt;query=Tokyo weather today&lt;/|arg|&gt;
+&lt;|tool_end|&gt;
+</code></pre>
+<ol start="3">
+<li>
+<p><strong>Training</strong> – Fine‑tune the model with a causal or seq2seq objective, heavily penalizing missing or malformed delimiters (&lt;|tool_start|&gt;, &lt;|tool_end|&gt;, etc.).</p>
+</li>
+<li>
+<p><strong>Inference Hook – At runtime:</strong></p>
+</li>
+</ol>
+<ul>
+<li>
+<p>Detect &lt;|tool_start|&gt; → read until &lt;|tool_end|&gt;.</p>
+</li>
+<li>
+<p>Parse the sub‑tokens to obtain tool_name and the list of arguments.</p>
+</li>
+<li>
+<p>Execute the corresponding tool.</p>
+</li>
+<li>
+<p>Replace the entire block with</p>
+<pre><code>&lt;|tool_result_start|&gt;
+    result: … (free‑form text returned by the tool)
+&lt;|tool_result_end|&gt;
+</code></pre>
+</li>
+<li>
+<p>Continue model generation from that point.</p>
+</li>
+</ul>
+<hr />
+<h2>5. Summary Table</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Interaction Style</th>
+<th>Number of Turns</th>
+<th>Tool Calls per Turn</th>
+<th>Key Techniques</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td>Batch (request → response)</td>
+<td>2 (question + answer)</td>
+<td>0‑1</td>
+<td>System prompt + JSON parsing</td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td>Streaming, on‑the‑fly substitution</td>
+<td>1 continuous stream</td>
+<td>Multiple, dynamic</td>
+<td>Token‑level detection, live injection</td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td>Fine‑tuned deterministic calls</td>
+<td>1 (or streaming)</td>
+<td>Multiple, robust</td>
+<td>Special tokens, supervised fine‑tuning</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>6. Practical Tips for Engineers</h2>
+<ul>
+<li><strong>Validate JSON strictly</strong> – use a schema validator to reject malformed calls early.</li>
+<li><strong>Rate‑limit tool usage</strong> – prevent loops where the model keeps calling the same function.</li>
+<li><strong>Cache results</strong> – many queries are repetitive; caching reduces latency and cost.</li>
+<li><strong>Monitor token budgets</strong> – each tool call adds tokens (function name, arguments, result). Keep an eye on total context length.</li>
+<li><strong>Iterate on system prompts</strong> – small wording changes can dramatically affect how often the model decides to invoke a tool.</li>
+</ul>
+<hr />
+<h2>7. Conclusion</h2>
+<p>Tool‑enabled LLMs transform passive text generators into <em>interactive agents</em>. Starting with a clear system prompt, you can build simple request‑response pipelines (Level 1), evolve to sophisticated streaming assistants that juggle multiple calls in real time (Level 2), and finally cement reliability through special tokens and fine‑tuning (Level 3). By mastering these layers, developers unlock the full potential of LLMs to retrieve data, execute code, and seamlessly blend external knowledge into conversational output.</p>
+<hr />
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Seguir leyendo</p><h2 class="section-title">Mas articulos escritos por Guillermo J. Montenegro</h2></div><p class="section-copy">Una seleccion para seguir recorriendo la misma linea de investigacion y experiencia.</p></div><div class="related-grid"><a href="/articulos/pasado-presente-y-futuro-llms" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview-thumb.webp" alt="Preview de Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>8 de abril de 2026</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Pasado, presente y futuro -&gt; LLMs</h3><p class="article-entry-description">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p></div></a><a href="/articulos/model-as-function" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/model-as-function/preview-thumb.webp" alt="Preview de No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>24 de diciembre de 2025</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h3><p class="article-entry-description">Understanding neural networks as function approximators and their inherent limits.</p></div></a><a href="/articulos/deterministic-LLM" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/deterministic-LLM/preview-thumb.webp" alt="Preview de Determinism in LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>19 de septiembre de 2025</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Determinism in LLMs</h3><p class="article-entry-description">How to improve reproducibility in large language models.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

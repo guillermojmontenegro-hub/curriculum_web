@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>No sci-fi, no philosophy: Capabilities and Limits of Neural Networks | Guillermo Montenegro</title>
+<meta name="description" content="Understanding neural networks as function approximators and their inherent limits." />
+<meta property="og:title" content="No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" />
+<meta property="og:description" content="Understanding neural networks as function approximators and their inherent limits." />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/en/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Main"><a href="/en/#proyectos">Projects</a><a href="/en/#skills">Skills</a><a href="/en/#experiencia">Experience</a><a href="/en/articulos">Articles</a><a href="/en/consultoria">Consulting</a><a href="/en/#contacto">Contact</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Switch to dark mode" data-light-label="Switch to light mode" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/articulos/model-as-function" class="language-toggle" aria-label="Switch to Español" title="Switch to Español"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>ES</a></div></div></div></header><section class="container page-intro reveal"><a href="/en/articulos" class="back-link">← Back to articles</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Original technical article</p><h1 class="page-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h1><p class="page-copy">Understanding neural networks as function approximators and their inherent limits.</p><div class="meta-row spacious-meta"><span>December 24, 2025</span><span>Written by Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/model-as-function/preview.png" alt="Preview of No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><h2>Understanding Neural Networks as Functions</h2>
+<p>Talking about neural networks quickly leads to debates about “intelligence,” “understanding,” or “reasoning.” Many of those discussions become confusing because they start from the wrong intuition about what a neural network actually is and what kind of problem it is solving.</p>
+<p>A clearer—and more useful—way to think about them is as approximators of unknown functions. From that perspective, their capabilities and limits stop being mysterious and become direct consequences of the function they are trying to approximate and the data available to do so.</p>
+<h2>1. The Neural Network as an Approximation of an Unknown Function</h2>
+<p>A neural network does not “learn rules” or “discover truths”; it learns to approximate a function from examples.</p>
+<h3>Minimal Example</h3>
+<p>Consider the simplest possible case. There is a mathematical function <strong>Y = 2X</strong>. We never tell the network what the formula is; we only provide samples:</p>
+<table>
+<thead>
+<tr>
+<th>X</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Y</td>
+<td>2</td>
+<td>4</td>
+<td>6</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+<p>We train a basic neural network (a single layer, a few parameters) so that, given a value of <strong>X</strong>, it produces a <strong>Y</strong> that is as close as possible to the expected outcome.</p>
+<h4>What is happening internally?</h4>
+<ul>
+<li>The network starts as a set of random numbers (parameters).</li>
+<li>The trainer inputs <strong>X</strong> and receives a number.</li>
+<li>The received value (random at the beginning) is compared to known <strong>Y</strong>.</li>
+<li>After that an algorithm iterates through all the parameters, adjusting them only slightly to get them just a little closer to the expected value.</li>
+<li>This is repeated many times, so the parameters get closer and closer to the known <strong>Y</strong>.</li>
+</ul>
+<p>At this point, we have a secret: we keep another set of correct <strong>X-Y</strong> that we don't use to train the model (the testing set).</p>
+<p>At regular intervals during training, we test these saved values, and if the model's response is correct, then it has <strong>generalized</strong>.</p>
+<p>This means that internally, the set of parameters, when processed by the inference operations, generates a function that approximates the original.</p>
+<p>This means that the model can not only provide answers for the number pairs it was trained on but can also give very close approximations for all the other numbers it has never seen.
+<img src="/assets/articles/model-as-function/functionApprox.png" alt="Function approximation diagram" /></p>
+<h4>What This Example Teaches</h4>
+<ul>
+<li>There is a real function (known or unknown).</li>
+<li>There are data points sampling that function.</li>
+<li>The network learns an approximation, not the exact function.</li>
+</ul>
+<p>Everything else—depth, attention, transformers—is a matter of scale and of the complexity of the target function.</p>
+<h2>2. Scaling Hypothesis vs. Paradigm-Driven: What Function Do LLMs Approximate?</h2>
+<p>When we move from <strong>Y = 2X</strong> to language models, the key question is not how they learn but which function they are trying to approximate.</p>
+<h3>The Scaling Hypothesis</h3>
+<p>The scaling hypothesis argues that, given a sufficiently large and well-curated corpus, plus enough parameters and training time, the model ends up approximating the entire function of human reasoning. From this perspective:</p>
+<ul>
+<li>Human text is a noisy yet valid sample of thought.</li>
+<li>Reasoning, logic, creativity, and even planning are implicit in language.</li>
+<li>Scaling data and parameters essentially scales the fidelity of the approximation.</li>
+</ul>
+<p>Under this hypothesis, nothing fundamental is missing—only more data, more compute, and better architectures.</p>
+<h3>The Paradigm-Driven Approach</h3>
+<p>The paradigm-driven approach disagrees on a central point: language is not the function, but a partial projection of it. The core thesis is that:</p>
+<ul>
+<li>Thought cannot be reduced to linguistic correlations.</li>
+<li>Human text lacks key metadata: explicit causality, objectives, internal states, systematic errors.</li>
+<li>Approximating the “true” function of thought requires other signals: algorithmic traces, simulations, interactive environments, structured feedback.</li>
+</ul>
+<p>From this point of view, current LLMs approximate a function very well, but not necessarily the function we have in mind.</p>
+<h2>3. Limits… and Beyond</h2>
+<p>If a model is trained exclusively on human-generated data, the function it approximates can only be a human-subjective representation of the world. That is its fundamental limit.</p>
+<h4>Q: Which Human, Exactly?</h4>
+<p>Not one in particular, but the statistical sum of millions of humans who produced the corpus. That is why a model can:</p>
+<ul>
+<li>Write better than most people.</li>
+<li>Recall more facts than any individual.</li>
+<li>Combine styles, ideas, and approaches in ways that surpass a single person.</li>
+</ul>
+<p>Even so, it remains a subjective function: it inherits biases, conceptual errors, and human cognitive shortcuts. Quantitative advantage does not remove qualitative limitation.</p>
+<h4>Changing the Objective Function</h4>
+<p>This is where reinforcement comes in. In tasks where the quality of an answer can be measured objectively (code, chess, maths), training can stop approximating &quot;what humans say&quot; and start approximating the function of the thing itself.</p>
+<h5>The Chess Example</h5>
+<ul>
+<li>Human language describes strategies, principles, and heuristics.</li>
+<li>But the real function is: given a position, what is the best move?</li>
+</ul>
+<p>Reinforcement allows the model to optimize directly against that function, bypassing human subjectivity. With reinforcement learning—especially adversarial variants—the corpus stops being static. The model generates data, faces its own limits, and corrects its approximation based on measurable results, not human opinions.</p>
+<p>At that point something crucial happens: the model is no longer limited by how we think about the problem; it starts approximating how the problem actually is. That is when models not only surpass individuals but collectively surpass our intuitions.</p>
+<h2>Closing Thoughts</h2>
+<p>Seeing neural networks as function approximators does not make them less impressive; it makes them more understandable. Their capabilities are not magical, and their limits are not accidental. Everything depends on:</p>
+<ul>
+<li>Which function they are trying to approximate.</li>
+<li>Which data define that function.</li>
+<li>Which signal we use to tell them whether they are getting closer or farther away.</li>
+</ul>
+<p>Understanding this does not answer every question about the future of AI, but it clarifies a fundamental one: when a model “fails,” it is rarely because it is not large enough—it is because it is approximating exactly the function we asked for, even if that is not the one we actually wanted.</p>
+<h2>Beyond</h2>
+<p>There is much more to explore, but it is left to the reader to consider these questions, such as:</p>
+<p>Is it capable of making a scientific discovery? - Yes, since it can combine knowledge from many areas that no single human being was able to learn in a lifetime and can interpolate this knowledge.</p>
+<p>Is it capable of extrapolating? The problem here is that an LLM approximates a function of many dimensions, so the concept of extrapolation and interpolation becomes blurred.</p>
+<p>Are we capable of extrapolating, or is all human discovery merely interpolation? Who knows?</p>
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Keep reading</p><h2 class="section-title">More articles written by Guillermo J. Montenegro</h2></div><p class="section-copy">A selection to keep exploring the same line of research and experience.</p></div><div class="related-grid"><a href="/en/articulos/pasado-presente-y-futuro-llms" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview-thumb.webp" alt="Preview of Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>April 8, 2026</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Pasado, presente y futuro -&gt; LLMs</h3><p class="article-entry-description">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p></div></a><a href="/en/articulos/tool-calling" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/tool-calling/preview-thumb.webp" alt="Preview of Tools for LLMs step by step" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 29, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Tools for LLMs step by step</h3><p class="article-entry-description">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p></div></a><a href="/en/articulos/deterministic-LLM" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/deterministic-LLM/preview-thumb.webp" alt="Preview of Determinism in LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 19, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Determinism in LLMs</h3><p class="article-entry-description">How to improve reproducibility in large language models.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

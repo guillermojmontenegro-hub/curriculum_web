@@ -1,0 +1,94 @@
+namespace pagina_curriculum
+
+// Punto de entrada del generador estático (`blood run`).
+//
+// Pipeline: limpia `out/`, copia `public/` (fuentes, CVs, imágenes) y
+// `static/` (css/js), copia los assets de cada artículo a
+// `out/assets/articles/<slug>/`, copia `wasm/` si existe y renderiza las
+// páginas ES (raíz) y EN (bajo `/en/`) más 404, sitemap y robots.
+//
+// Ver docs/wasm-background.md para el contrato del fondo WASM y README.md
+// para las desviaciones documentadas frente al original Next.js.
+
+const OUT_DIR: str = "out"
+
+/// Ruta relativa de un detalle: `articulos/<slug>/index.html`.
+fn detail_rel(slug: str) -> str {
+    std.text.concat(std.text.concat("articulos/", slug), "/index.html")
+}
+
+/// Ruta relativa de un detalle EN: `en/articulos/<slug>/index.html`.
+fn detail_rel_en(slug: str) -> str {
+    std.text.concat("en/", detail_rel(slug))
+}
+
+pub fn build() -> u64 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.sys.Stdio.eprintln("pagina_curriculum: generando sitio estatico en out/")
+
+    // ---- Limpieza y assets ----
+    reset_out(OUT_DIR)?
+    let public_n = copy_tree("public", OUT_DIR)?
+    let static_n = copy_static_assets(OUT_DIR)?
+    let asset_n = copy_article_assets(OUT_DIR)?
+    let wasm_n = copy_optional_wasm(OUT_DIR)?
+
+    // ---- Páginas ----
+    let slugs = article_slugs()?
+    let pages: u64 = 0
+
+    // Español (raíz).
+    write_page(OUT_DIR, "index.html", render_home(.Es)?)?
+    write_page(OUT_DIR, "articulos/index.html", render_articles(.Es)?)?
+    write_page(OUT_DIR, "consultoria/index.html", render_consulting(.Es)?)?
+    pages = pages + 3
+    let i: u64 = 0
+    while i < slugs.len() {
+        let slug = slugs[i]
+        match render_article_detail(.Es, slug)? {
+            .Some(doc) => write_page(OUT_DIR, detail_rel(slug), doc)?
+            .None => {}
+        }
+        pages = pages + 1
+        i = i + 1
+    }
+
+    // Inglés (bajo /en/, desviación documentada frente a ?lang=en).
+    write_page(OUT_DIR, "en/index.html", render_home(.En)?)?
+    write_page(OUT_DIR, "en/articulos/index.html", render_articles(.En)?)?
+    write_page(OUT_DIR, "en/consultoria/index.html", render_consulting(.En)?)?
+    pages = pages + 3
+    let j: u64 = 0
+    while j < slugs.len() {
+        let slug = slugs[j]
+        match render_article_detail(.En, slug)? {
+            .Some(doc) => write_page(OUT_DIR, detail_rel_en(slug), doc)?
+            .None => {}
+        }
+        pages = pages + 1
+        j = j + 1
+    }
+
+    // ---- Utilidades del sitio ----
+    write_page(OUT_DIR, "404.html", render_not_found(.Es))?
+    write_page(OUT_DIR, "sitemap.xml", render_sitemap()?)?
+    write_page(OUT_DIR, "robots.txt", render_robots())?
+    pages = pages + 1
+
+    std.sys.Stdio.eprintln(
+        "pagina_curriculum: ok — ${pages} paginas, ${public_n + static_n + asset_n + wasm_n} assets, ${wasm_n} wasm.",
+    )
+    pages
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let _ = build()?;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test "rutas de detalle" {
+    assert detail_rel("SROW") == "articulos/SROW/index.html"
+    assert detail_rel_en("SROW") == "en/articulos/SROW/index.html"
+}

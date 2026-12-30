@@ -1,0 +1,106 @@
+namespace pagina_curriculum
+
+// Perfil de datos. Transcripción de `lib/types.ts` + `lib/profile.ts`:
+// los structs llevan `@derive(std.Json)` y se cargan con
+// `std.json.decode` desde `content/profile/profile.<locale>.json`.
+//
+// Los campos opcionales del original (`phone?`, `whatsapp?`, `telegram?`,
+// `linkedin?`, `github?`) son `Option<str>`; el decode deja `.None` cuando la
+// clave falta en el JSON (verificado con probe).
+
+@derive(std.Json)
+pub struct ExperienceItem {
+    company: str,
+    role: str,
+    period: str,
+    highlights: Vec<str>,
+}
+
+@derive(std.Json)
+pub struct EducationItem {
+    title: str,
+    period: str,
+    institution: str,
+}
+
+@derive(std.Json)
+pub struct LanguageItem {
+    name: str,
+    level: str,
+}
+
+@derive(std.Json)
+pub struct ContactData {
+    email: str,
+    location: str,
+    phone: Option<str> = .None,
+    whatsapp: Option<str> = .None,
+    telegram: Option<str> = .None,
+    linkedin: Option<str> = .None,
+    github: Option<str> = .None,
+}
+
+@derive(std.Json)
+pub struct Profile {
+    name: str,
+    headline: str,
+    summary: str,
+    skills: Vec<str>,
+    experience: Vec<ExperienceItem>,
+    projects: Vec<str>,
+    education: Vec<EducationItem>,
+    languages: Vec<LanguageItem>,
+    contact: ContactData,
+}
+
+/// Equivalente a `getProfile(locale)`: lee y decodifica
+/// `content/profile/profile.<locale>.json`.
+pub fn load_profile(locale: Locale) -> Profile needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let file = std.path.join("content/profile", "profile.${locale_name(locale)}.json")
+    let raw = std.sys.Fs.read_text(file)?
+    std.json.decode<Profile>(raw)?
+}
+
+/// Dígitos de un número de teléfono: equivalente a `whatsapp.replace(/\D/g, "")`
+/// usado para armar el enlace `https://wa.me/<digitos>`.
+pub fn digits_only(value: str) -> str {
+    let out = std.text.Builder.new()
+    for c in value.chars() {
+        let u: u32 = c
+        if u >= '0' && u <= '9' {
+            out.push_char(c)
+        }
+    }
+    out.finish()
+}
+
+test "perfil real es" {
+    provide { std.sys.SystemFs } {
+        let p = load_profile(.Es)?
+        assert p.name == "Guillermo J. Montenegro"
+        assert p.skills.len() == 47
+        assert p.experience.len() == 4
+        assert p.experience[0].company == "Grid Dynamics"
+        assert p.education.len() == 2
+        assert p.languages.len() == 2
+        assert p.contact.email == "guillermo.j.montenegro@gmail.com"
+        if p.contact.phone is .None {
+            assert true
+        } else {
+            assert false
+        }
+    }
+}
+
+test "perfil real en" {
+    provide { std.sys.SystemFs } {
+        let p = load_profile(.En)?
+        assert p.name == "Guillermo J. Montenegro"
+        assert p.experience.len() == 4
+    }
+}
+
+test "digits only" {
+    assert digits_only("+54 9 11 5842-2948") == "5491158422948"
+    assert digits_only("abc123") == "123"
+}

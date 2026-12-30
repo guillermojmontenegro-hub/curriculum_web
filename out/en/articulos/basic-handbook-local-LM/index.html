@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Running LLMs Locally: Read This Before You Try at Home | Guillermo Montenegro</title>
+<meta name="description" content="A basic practical guide of concepts to understand open language models." />
+<meta property="og:title" content="Running LLMs Locally: Read This Before You Try at Home" />
+<meta property="og:description" content="A basic practical guide of concepts to understand open language models." />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/en/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Main"><a href="/en/#proyectos">Projects</a><a href="/en/#skills">Skills</a><a href="/en/#experiencia">Experience</a><a href="/en/articulos">Articles</a><a href="/en/consultoria">Consulting</a><a href="/en/#contacto">Contact</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Switch to dark mode" data-light-label="Switch to light mode" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/articulos/basic-handbook-local-LM" class="language-toggle" aria-label="Switch to Español" title="Switch to Español"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>ES</a></div></div></div></header><section class="container page-intro reveal"><a href="/en/articulos" class="back-link">← Back to articles</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Original technical article</p><h1 class="page-title">Running LLMs Locally: Read This Before You Try at Home</h1><p class="page-copy">A basic practical guide of concepts to understand open language models.</p><div class="meta-row spacious-meta"><span>August 31, 2025</span><span>Written by Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/basic-handbook-local-LM/preview.png" alt="Preview of Running LLMs Locally: Read This Before You Try at Home" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><h1>Running LLMs Locally: Read This Before You Try at Home</h1>
+<h3>Introduction</h3>
+<p>This article is a guide to help users get started with local language models.
+Open Weight - Open Source models (which you can download and run on your own devices) are getting better every day. Entering this world through this handbook opens the door to a set of advantages not found in state-of-the-art models.</p>
+<p>By not relying on any service or provider, you don't need an internet connection during use, and if a model works well for a task, there's no risk of the provider blocking it in the future.</p>
+<p>Freedom, independence, availability, security, and privacy are the key ideas for local model users.</p>
+<p>There are many tools to run and optimize inference, but since this is a basic guide, I’ll recommend the simplest ones: <a href="https://ollama.com/"><strong>Ollama</strong></a> and <a href="https://lmstudio.ai/"><strong>LM Studio</strong></a>.</p>
+<h3>Open Weight vs Open Source and Legal Matters</h3>
+<p>Not all downloadable models are fully open. That’s why it’s essential to check the license, especially for commercial use.</p>
+<ul>
+<li>
+<p><strong>Open Weight</strong>: You can download and run the model, but licenses may restrict modifications or commercial use.</p>
+</li>
+<li>
+<p><strong>Open Source</strong>: You can use, modify, and redistribute the model freely.</p>
+</li>
+</ul>
+<h4>About Licenses</h4>
+<ul>
+<li><strong>Apache 2.0 / MIT</strong>: Free for all uses, including commercial.</li>
+<li><strong>CC-BY-NC</strong>: Non-commercial only.</li>
+<li><strong>Meta Research License</strong>: Personal or research use only.</li>
+</ul>
+<p><strong>Always read the license carefully. Even models labeled ‘open’ may have research-only restrictions.</strong></p>
+<h2>Concepts</h2>
+<ul>
+<li>
+<p><strong>Parameters</strong></p>
+<p>A model is a file containing a set of numbers. Each of these is a weight or <strong>parameter</strong>.
+These can be stored in different formats, like FP16 or INT8 (see Quantization).</p>
+<p>The file size can be estimated by multiplying the number of parameters by the format size.</p>
+<p><strong>Model size formula:</strong></p>
+<pre><code>Model size (in bytes) = Number of parameters × Data size (in bytes)
+</code></pre>
+<p>Example: A 7 billion parameter model (7B) in FP16 (2 bytes per parameter) would take around:</p>
+<pre><code>7,000,000,000 × 2 = 14,000,000,000 bytes ≈ 13.04 GB
+</code></pre>
+</li>
+<li>
+<p><strong>Context - KV Cache</strong></p>
+<p>The context is the full input text.</p>
+<p>Since inference is iterative, the context includes all tokens seen so far. In a chat, that means every question, answer, and the system prompt (often hidden from the user).
+There are client-side techniques to narrow down the necessary context, such as summary, RAG, etc, but are out of our scope</p>
+<p>The <strong>KV cache</strong> is the model’s short-term memory: it stores intermediate results (keys and values) for every token in the conversation so the model doesn’t need to recompute the entire history each time it generates a new token. This greatly speeds up inference, but the cache grows with context length and layer count, which is why long chats can consume several gigabytes of RAM/VRAM. If memory is tight, you can shrink context length, quantize the KV cache, or move it from GPU to CPU at the cost of speed.</p>
+<p>The model size in bytes plus the KV Cache is aproximatedly the memory needed to load the model.
+Sometimes KV Cache can also be quantized (Not always work).</p>
+</li>
+<li>
+<p><strong>Quantization</strong></p>
+<p>Quantizing means converting number type into a smaller representation of the same number with loss, it could be applied to model parameters and KVCache.
+This reduces model size at the cost of precision. Lower bit sizes mean coarser values.
+Over-quantizing (e.g., 2 bits per parameter) sounds attractive, but quality suffers too much.</p>
+</li>
+<li>
+<p><strong>Inference</strong></p>
+<p>Is the process to generate tokens. In the chats is seem as the stream of words</p>
+</li>
+<li>
+<p><strong>Active Parameters</strong></p>
+<p>Inference (deciding the next token) involves converting the prompt into an array of numbers, and operating on them with the parameters to get a probability distribution over possible next tokens.
+A parameter is <strong>active</strong> if it’s used during this process.</p>
+</li>
+<li>
+<p><strong>Dense vs MoE</strong></p>
+<p>A <strong>dense</strong> model has all parameters active.
+An <strong>MoE</strong> (Mixture of Experts) model has a small shared set of active parameters plus “experts” — smaller models, only a few of which are used per token.</p>
+<p><strong>Example:</strong></p>
+<ul>
+<li><em>LLaMA 3 70B</em> uses 70 billion active parameters.</li>
+<li><em>Qwen 3 30B A3B</em> has 10 experts (3B each), but only 2 are used per token, plus ~6B shared.
+<strong>Active parameters per token ≈ 2 × 3B + 6B = 12B</strong></li>
+</ul>
+<p>There’s no reason to use a dense model locally.
+On the same hardware, <strong>LLaMA 3 70B dense model</strong> might do 1 token/sec, while <strong>GPT OSS 120B A5B MoE</strong> can do 15+ tokens/sec with fewer active parameters.</p>
+</li>
+<li>
+<p><strong>Layers and How to Distribute Them</strong></p>
+<p>Model parameters are divided into layers.
+Tools like LM Studio allow <strong>distributing layers between GPU and CPU</strong>.
+As a general rule: more layers on GPU = better performance.</p>
+<p>There’s no exact way to calculate memory usage, as it depends on the model and context. It’s all <strong>trial and error</strong>.
+If you get an <strong>Out Of Memory</strong> error, try reducing the GPU layers.</p>
+<p>Since <strong>KV Cache</strong> also uses memory and not all layers fit, you can:</p>
+<ul>
+<li>move KV Cache to CPU</li>
+<li>reduce context length if not needed</li>
+</ul>
+</li>
+<li>
+<p><strong>Experts and How to Distribute Them</strong></p>
+<p>In MoE models, expert can also be moved to CPU memory if needed.</p>
+</li>
+</ul>
+<h2>Hardware</h2>
+<ul>
+<li>
+<p><strong>GPU and CPU</strong></p>
+<p>Inference involves many simple operations in parallel, so GPUs have an advantage with thousands of processing cores compared to CPUs.</p>
+<p>But in practice, memory speed matters more. GPUs can reach <strong>400 GB/s</strong>, while regular DDR RAM reaches <strong>20-50 GB/s</strong>.</p>
+<p>That’s why <strong>Macs</strong> and <strong>AMD 395 AI</strong> chips with soldered GDDR5 perform much better than CPUs with DDR, even if they don’t have more processing cores.</p>
+</li>
+<li>
+<p><strong>The Secret is Memory</strong></p>
+<p>Processing units help, but the real bottleneck is <strong>memory size and speed</strong> (RAM or VRAM).</p>
+<p>Since every active parameter must go through the processor, this is a memory read operation.
+Cache memory doesn’t help much — it's just a pass-through due to the volume of data.</p>
+<p><strong>General rule:</strong>
+The more parameters fit into the fastest memory, the better the model runs.</p>
+</li>
+</ul>
+<h2>Optimizations</h2>
+<ul>
+<li><strong>Key Metrics:</strong>
+<ol>
+<li><strong>Time to first token</strong>: Initially, the model must tokenize all input.
+This depends on the tokenizer, context size, and prompt size.</li>
+<li><strong>Tokens per second</strong>: Generation speed depends mainly on <strong>active parameters</strong>, <strong>inference algorithm</strong>, and how parameters are distributed across hardware.</li>
+<li><strong>Context size</strong>: Defined by the model, adjustable by the user. Reducing it improves performance.</li>
+<li><strong>Quality</strong>: Not absolute. Depends on the task, the model, size, and quantization applied.</li>
+</ol>
+</li>
+</ul>
+<h2>Practical Strategies</h2>
+<p>Inference optimization depends on goals, resources, and the model, so there are no magic solutions.<br />
+Here are basic principles for early tests:</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Use the smallest model that works</strong></td>
+<td>Less memory, faster, same results.</td>
+</tr>
+<tr>
+<td><strong>Prefer quantized if quality is good enough</strong></td>
+<td>Use lighter models when possible.</td>
+</tr>
+<tr>
+<td><strong>Prioritize quality if not in real-time</strong></td>
+<td>For background tasks, quality matters more.</td>
+</tr>
+<tr>
+<td><strong>Limit tokens based on prompt and task</strong></td>
+<td>Fewer tokens = less memory and faster.</td>
+</tr>
+<tr>
+<td><strong>If it doesn’t fit in VRAM, adjust layers and KV Cache</strong></td>
+<td>Move layers or KV Cache to CPU.</td>
+</tr>
+<tr>
+<td><strong>Flash Attention</strong></td>
+<td>Faster without quality loss. Doesn't work on all models (e.g., Gemma).</td>
+</tr>
+<tr>
+<td><strong>Speculative Decoding</strong></td>
+<td>Uses two models: a fast one to guess and a second to verify. Fast in simple tests, but gains may vanish in complex tasks.</td>
+</tr>
+</tbody>
+</table>
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Keep reading</p><h2 class="section-title">More articles written by Guillermo J. Montenegro</h2></div><p class="section-copy">A selection to keep exploring the same line of research and experience.</p></div><div class="related-grid"><a href="/en/articulos/pasado-presente-y-futuro-llms" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview-thumb.webp" alt="Preview of Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>April 8, 2026</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Pasado, presente y futuro -&gt; LLMs</h3><p class="article-entry-description">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p></div></a><a href="/en/articulos/model-as-function" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/model-as-function/preview-thumb.webp" alt="Preview of No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>December 24, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h3><p class="article-entry-description">Understanding neural networks as function approximators and their inherent limits.</p></div></a><a href="/en/articulos/tool-calling" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/tool-calling/preview-thumb.webp" alt="Preview of Tools for LLMs step by step" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 29, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Tools for LLMs step by step</h3><p class="article-entry-description">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

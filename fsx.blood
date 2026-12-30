@@ -1,0 +1,134 @@
+namespace pagina_curriculum
+
+// Utilidades de filesystem del generador estático: limpieza de `out/`,
+// copiado recursivo de assets y escritura de páginas. Todas las rutas son
+// relativas al directorio del proyecto (el generador corre con cwd = raíz).
+//
+// Las páginas se emiten como `<dir>/index.html` (URLs sin extensión, como
+// las rutas de Next.js); los assets se copian tal cual a `out/`.
+
+/// Opciones de copia: reemplaza existentes y preserva timestamps (modo
+/// `Preserve` + `Replace`), equivalente a lo que hace un build estático.
+fn copy_opts() -> std.sys.CopyOptions {
+    std.sys.CopyOptions { overwrite: .Replace, mode: .Preserve }
+}
+
+/// Copia `src` (directorio) recursivamente en `dest`. Devuelve la cantidad
+/// de archivos copiados. Los directorios se crean con make_dir_all; los
+/// symlinks y otros kinds se ignoran (el proyecto no los tiene).
+pub fn copy_tree(src: str, dest: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dest)?
+    let entries = std.sys.Fs.list(src)?
+    let copied: u64 = 0
+    let i: u64 = 0
+    while i < entries.len() {
+        let entry = entries[i]
+        if entry.kind is .Dir {
+            copied = copied + copy_tree(std.path.join(src, entry.name), std.path.join(dest, entry.name))?
+        } else if entry.kind is .File {
+            std.sys.Fs.copy_file_with(
+                std.path.join(src, entry.name),
+                std.path.join(dest, entry.name),
+                copy_opts(),
+            )?
+            copied = copied + 1
+        }
+        i = i + 1
+    }
+    copied
+}
+
+/// Copia `static/css` → `<out>/css` y `static/js` → `<out>/js`.
+pub fn copy_static_assets(out: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let css = copy_tree("static/css", std.path.join(out, "css"))?
+    let js = copy_tree("static/js", std.path.join(out, "js"))?
+    css + js
+}
+
+/// Copia `Articulos/<slug>/` (todo menos `index.md`) → `<out>/assets/articles/<slug>/`,
+/// que es la base que usan las URLs reescritas por articles.blood.
+pub fn copy_article_assets(out: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let slugs = article_slugs()?
+    let copied: u64 = 0
+    let i: u64 = 0
+    while i < slugs.len() {
+        let slug = slugs[i]
+        let src = std.path.join("Articulos", slug)
+        let dest = std.path.join(std.path.join(out, "assets"), std.path.join("articles", slug))
+        std.sys.Fs.make_dir_all(dest)?
+        let entries = std.sys.Fs.list(src)?
+        let j: u64 = 0
+        while j < entries.len() {
+            let entry = entries[j]
+            if entry.kind is .File && entry.name != "index.md" {
+                std.sys.Fs.copy_file_with(
+                    std.path.join(src, entry.name),
+                    std.path.join(dest, entry.name),
+                    copy_opts(),
+                )?
+                copied = copied + 1
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    copied
+}
+
+/// Copia `wasm/` → `<out>/wasm/` sólo si el directorio existe (contrato del
+/// fondo WASM en docs/wasm-background.md). Devuelve 0 si no hay nada.
+pub fn copy_optional_wasm(out: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists("wasm")? {
+        copy_tree("wasm", std.path.join(out, "wasm"))?
+    } else {
+        0
+    }
+}
+
+/// Borra `out/` por completo y lo recrea vacío (build limpio).
+pub fn reset_out(out: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(out)? {
+        std.sys.Fs.remove_tree(out)?
+    }
+    std.sys.Fs.make_dir_all(out)?
+}
+
+/// Escribe una página en `<out>/<rel>` creando los directorios faltantes.
+/// `rel` es relativo a out/, p. ej. `articulos/tool-calling/index.html`.
+pub fn write_page(out: str, rel: str, content: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let parent = std.path.parent(rel) ?? "."
+    std.sys.Fs.make_dir_all(std.path.join(out, parent))?
+    std.sys.write_text(std.path.join(out, rel), content)?
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test "write_page crea directorios y escribe" {
+    provide { std.sys.SystemFs } {
+        let root = "/tmp/opencode/blood-fsx-test"
+        reset_out(root)?
+        write_page(root, "articulos/demo/index.html", "<main>hola</main>")?
+        let content = std.sys.Fs.read_text(std.path.join(root, "articulos/demo/index.html"))?
+        assert content == "<main>hola</main>"
+        // Re-escribir replacea sin fallar.
+        write_page(root, "articulos/demo/index.html", "otro")?
+        let again = std.sys.Fs.read_text(std.path.join(root, "articulos/demo/index.html"))?
+        assert again == "otro"
+        reset_out(root)?
+    }
+}
+
+test "copy_tree copia recursivamente" {
+    provide { std.sys.SystemFs } {
+        let root = "/tmp/opencode/blood-fsx-test2"
+        reset_out(root)?
+        // Fuente de prueba dentro del proyecto: static/js tiene varios .js.
+        let n = copy_tree("static/js", std.path.join(root, "js"))?
+        assert n >= 7
+        let theme = std.sys.Fs.read_text(std.path.join(root, "js/theme.js"))?
+        assert theme.contains("theme-preference")
+        reset_out(root)?
+    }
+}

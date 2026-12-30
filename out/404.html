@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Página no encontrada | Guillermo Montenegro</title>
+<meta name="description" content="La página que buscás no existe o cambió de lugar." />
+<meta property="og:title" content="Guillermo Montenegro | Software, Mobile &amp; AI" />
+<meta property="og:description" content="Perfil profesional, experiencia y articulos técnicos escritos por Guillermo Montenegro." />
+<meta property="og:type" content="website" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell articles-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Menú de navegación" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Principal"><a href="/#proyectos">Proyectos</a><a href="/#skills">Tecnologías</a><a href="/#experiencia">Experiencia</a><a href="/articulos">Artículos</a><a href="/consultoria">Consultoría</a><a href="/#contacto">Contacto</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Cambiar a modo oscuro" data-light-label="Cambiar a modo claro" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/en/" class="language-toggle" aria-label="Cambiar a English" title="Cambiar a English"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>EN</a></div></div></div></header><section class="container page-intro reveal"><a href="/" class="back-link">← Volver al perfil</a><div class="page-intro-grid"><div><p class="section-kicker">Error 404</p><h1 class="page-title">Página no encontrada</h1><p class="page-copy">La página que buscás no existe o cambió de lugar.</p></div></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

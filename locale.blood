@@ -1,0 +1,108 @@
+namespace pagina_curriculum
+
+// Locales del sitio. Transcripción de `lib/i18n.ts` (parte de URLs).
+//
+// Estrategia de URLs (desviación documentada del original): el sitio Next.js
+// original servía EN mediante el query `?lang=en`. Un hosting estático no puede
+// variar la respuesta por query, así que ES vive en la raíz (`/`, `/articulos`,
+// `/articulos/<slug>`, `/consultoria`) y EN bajo el subpath `/en/...`.
+// El toggle de idioma enlaza al espejo del otro locale.
+
+@derive(Copy, Eq)
+pub enum Locale {
+    Es,
+    En,
+}
+
+/// Código del locale tal como aparece en el nombre de archivo del perfil
+/// (`profile.es.json` / `profile.en.json`) y en el atributo `lang`.
+pub fn locale_name(locale: Locale) -> str {
+    match locale {
+        .Es => "es",
+        .En => "en",
+    }
+}
+
+/// El otro locale; equivale a `nextLocale` del LanguageToggle original.
+pub fn other_locale(locale: Locale) -> Locale {
+    match locale {
+        .Es => .En,
+        .En => .Es,
+    }
+}
+
+/// Ruta canónica (sin query) de la página actual bajo `locale`.
+/// Equivale funcionalmente a `withLocale(path, locale)` del original: en ES la
+/// ruta no cambia; en EN se antepone `/en`.
+pub fn locale_url(path: str, locale: Locale) -> str {
+    if locale is .Es {
+        path
+    } else {
+        add_en_prefix(path)
+    }
+}
+
+/// `/` → `/en/`; `/articulos` → `/en/articulos`; `/articulos/x#y` → `/en/articulos/x#y`.
+pub fn add_en_prefix(path: str) -> str {
+    if path == "/" {
+        "/en/"
+    } else {
+        std.text.concat("/en", path)
+    }
+}
+
+/// Inverso de `add_en_prefix`: `/en/` → `/`; `/en/articulos` → `/articulos`.
+/// Una ruta que no empieza con `/en` se devuelve tal cual.
+pub fn strip_en_prefix(path: str) -> str {
+    if std.text.starts_with(path, "/en/") {
+        let rest = path[4..path.len()]
+        if rest.len() == 0 {
+            "/"
+        } else {
+            std.text.concat("/", rest)
+        }
+    } else if path == "/en" {
+        "/"
+    } else {
+        path.clone()
+    }
+}
+
+/// URL del espejo del otro locale para el toggle de idioma.
+/// `current` es la ruta canónica de la página en la que vive el toggle (puede
+/// traer el prefijo `/en` si es una página EN). El resultado es la ruta del
+/// OTRO locale: desde una página ES se antepone `/en`; desde una página EN se
+/// quita `/en`.
+pub fn locale_switch_url(current: str, locale: Locale) -> str {
+    if locale is .Es {
+        add_en_prefix(current)
+    } else {
+        strip_en_prefix(current)
+    }
+}
+
+test "locale names" {
+    assert locale_name(.Es) == "es"
+    assert locale_name(.En) == "en"
+    assert other_locale(.Es) is .En
+    assert other_locale(.En) is .Es
+}
+
+test "add en prefix" {
+    assert add_en_prefix("/") == "/en/"
+    assert add_en_prefix("/articulos") == "/en/articulos"
+    assert add_en_prefix("/articulos/srow#x") == "/en/articulos/srow#x"
+}
+
+test "strip en prefix" {
+    assert strip_en_prefix("/en/") == "/"
+    assert strip_en_prefix("/en/articulos") == "/articulos"
+    assert strip_en_prefix("/articulos") == "/articulos"
+}
+
+test "locale urls" {
+    assert locale_url("/articulos", .Es) == "/articulos"
+    assert locale_url("/articulos", .En) == "/en/articulos"
+    assert locale_switch_url("/", .Es) == "/en/"
+    assert locale_switch_url("/en/consultoria", .En) == "/consultoria"
+}

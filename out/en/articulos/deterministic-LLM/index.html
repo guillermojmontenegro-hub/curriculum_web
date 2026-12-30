@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Determinism in LLMs | Guillermo Montenegro</title>
+<meta name="description" content="How to improve reproducibility in large language models." />
+<meta property="og:title" content="Determinism in LLMs" />
+<meta property="og:description" content="How to improve reproducibility in large language models." />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/en/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Main"><a href="/en/#proyectos">Projects</a><a href="/en/#skills">Skills</a><a href="/en/#experiencia">Experience</a><a href="/en/articulos">Articles</a><a href="/en/consultoria">Consulting</a><a href="/en/#contacto">Contact</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Switch to dark mode" data-light-label="Switch to light mode" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/articulos/deterministic-LLM" class="language-toggle" aria-label="Switch to Español" title="Switch to Español"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>ES</a></div></div></div></header><section class="container page-intro reveal"><a href="/en/articulos" class="back-link">← Back to articles</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Original technical article</p><h1 class="page-title">Determinism in LLMs</h1><p class="page-copy">How to improve reproducibility in large language models.</p><div class="meta-row spacious-meta"><span>September 19, 2025</span><span>Written by Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/deterministic-LLM/preview.jpg" alt="Preview of Determinism in LLMs" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><p>Talking about Large Language Models (LLMs) there is an important question: <em>Can we get the same answer every time?</em>
+The answer is not as trivial as “set temperature to zero.”<br />
+The interplay of sampling hyper‑parameters, hardware floating‑point quirks, and batch‑size effects creates subtle non‑determinism that can be traced back to the chaotic nature of numerical computation – a phenomenon historically studied in the context of the <strong>chaos theory</strong>.</p>
+<h2>When do we need repeatability?</h2>
+<p>Repeatability is control.
+In every area where consistent responses are required, predictability and repeatability enable us to conduct higher-quality analyses and make targeted improvements to the specific types of responses we need.</p>
+<table>
+<thead>
+<tr>
+<th>Use‑case</th>
+<th>Why deterministic output is valuable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Scientific benchmarking</strong></td>
+<td>Comparisons between models must isolate the model itself, not random sampling noise.</td>
+</tr>
+<tr>
+<td><strong>Regulatory compliance / audit trails</strong></td>
+<td>Legal frameworks may require that a specific query always produces the same answer (e.g., medical advice).</td>
+</tr>
+<tr>
+<td><strong>Debugging &amp; unit testing</strong></td>
+<td>Reproducible runs let developers pinpoint bugs in prompt handling or tokenisation.</td>
+</tr>
+<tr>
+<td><strong>On‑policy reinforcement learning</strong></td>
+<td>As the [paper][1] explains, training with the exact same logits as inference eliminates off‑policy drift and stabilises RL.</td>
+</tr>
+<tr>
+<td><strong>Content moderation</strong></td>
+<td>Consistent decisions avoid “randomly allowed” harmful content.</td>
+</tr>
+</tbody>
+</table>
+<p>In many production systems, <em>perfect</em> determinism is not required; a small amount of variability can be tolerated. However, for the scenarios above we strive to push repeatability as close to 100 % as possible.</p>
+<h2>Why true 100 % determinism is still out of reach (today)</h2>
+<ul>
+<li><strong>Hardware‑level floating‑point nondeterminism</strong> – GPUs use fused‑multiply‑add units that round differently depending on the exact instruction schedule.</li>
+<li><strong>Dynamic batching</strong> – Inference servers automatically adjust batch size to maximise throughput, which changes reduction order in matrix multiplications and attention kernels.</li>
+<li><strong>Library version drift</strong> – Different CUDA/cuDNN or PyTorch builds may implement the same operation with subtly different numerics.</li>
+<li><strong>Non‑deterministic kernels</strong> – Some performance‑critical kernels (e.g., FlashAttention backward, split‑K reductions) rely on atomic adds that are inherently order‑agnostic.</li>
+<li><strong>External factors</strong> – Power management, temperature throttling, and even OS scheduling can affect the exact timing of parallel threads.</li>
+</ul>
+<p>Even if we freeze <em>all</em> software, hardware, and batch size, the remaining floating‑point rounding differences mean we can only guarantee <strong>bitwise reproducibility</strong> under very strict conditions (single‑threaded execution, deterministic kernels). [The paper’s][1] solution – “batch‑invariant” kernels – removes one major source of nondeterminism but still requires a controlled environment.</p>
+<h2>A little bit of chaos</h2>
+<p>The struggle with numerical nondeterminism in LLMs mirrors an older discovery in computational physics: early simulations of weather and fluid dynamics revealed that tiny rounding errors could explode into wildly divergent outcomes, giving birth to <strong>chaos theory</strong>. Just as [Lorenz’s 1963][2] work showed that deterministic equations can produce unpredictable behaviour due to finite‑precision arithmetic, modern LLM inference demonstrates that <em>probabilistic</em> models inherit similar sensitivity from the underlying hardware.</p>
+<p>Understanding and mitigating this indeterminacy is not merely an engineering convenience; it deepens our grasp of how complex, high‑dimensional systems behave under real‑world computational constraints.</p>
+<h2>What can we do at home to improve repeatability</h2>
+<ul>
+<li><strong>Set temperature to 0</strong></li>
+<li><strong>Provide a fixed seed</strong> (e.g., seed=42).</li>
+<li><strong>Pin the software stack</strong> – same CUDA, cuDNN, PyTorch/Torch‑Scatter versions.</li>
+<li><strong>Disable dynamic batching</strong> or enforce a constant batch size for critical queries.</li>
+<li><strong>Use deterministic kernels</strong> where available (e.g., the batch‑invariant ops released by Thinking Machines Lab).</li>
+<li><strong>Document the full environment</strong> so that future runs can be reproduced.</li>
+<li><strong>Avoid non-deterministic decoding strategies</strong>:
+<ul>
+<li><strong>Beam search</strong> – even with temperature=0, the algorithm maintains multiple beams and selects among them based on cumulative scores. If beams are ranked non-deterministically, the final output may vary.</li>
+<li><strong>Sampling with top‑k / top‑p</strong> – setting temperature=0 removes sampling randomness, but combining it with filters like top‑k or nucleus sampling (top‑p), which truncate the distribution before applying softmax, can cause subtle differences due to GPU reduction order.</li>
+</ul>
+</li>
+</ul>
+<iframe src="https://drive.google.com/file/d/1_bbak3HXpOEP2OxGTisbZgHepicdKwD1/preview?usp=sharing" width="640" height="480" allow="autoplay"></iframe>
+<p><strong>Practical tip</strong>: For maximum reproducibility, use temperature=0 with greedy decoding (no beam search or top‑k/top‑p), and control all other factors (seed, precision, batch size, deterministic kernels).</p>
+<blockquote>
+<p><strong>Note on the trade-off:</strong> Deterministic kernels are typically somewhat slower than their non-deterministic counterparts because they avoid atomic operations and arbitrarily ordered reductions. Evaluate whether the performance loss is acceptable for your use case (e.g., unit testing vs. real-time production).</p>
+</blockquote>
+<h2>Conclusion</h2>
+<p>While perfect repeatability in large language models (LLMs) is not essential in most applications, understanding how to manage and improve it is crucial for specific use cases. In processes that demand reliability—such as automated workflows, evaluation benchmarks, or user-facing systems—being able to generate not only identical but also consistently similar responses helps ensure predictability, fairness, and reproducibility. Developing strategies to control variability allows teams to build more robust and trustworthy AI systems.</p>
+<p><em>References</em></p>
+<ul>
+<li>[1] He, Horace &amp; Thinking Machines Lab (2025). <em>Defeating Nondeterminism in LLM Inference</em>. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/</a></li>
+<li>[2] Lorenz, E. (1963). <em>Deterministic nonperiodic flow</em>. Journal of the Atmospheric Sciences.</li>
+</ul>
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Keep reading</p><h2 class="section-title">More articles written by Guillermo J. Montenegro</h2></div><p class="section-copy">A selection to keep exploring the same line of research and experience.</p></div><div class="related-grid"><a href="/en/articulos/pasado-presente-y-futuro-llms" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview-thumb.webp" alt="Preview of Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>April 8, 2026</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Pasado, presente y futuro -&gt; LLMs</h3><p class="article-entry-description">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p></div></a><a href="/en/articulos/model-as-function" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/model-as-function/preview-thumb.webp" alt="Preview of No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>December 24, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h3><p class="article-entry-description">Understanding neural networks as function approximators and their inherent limits.</p></div></a><a href="/en/articulos/tool-calling" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/tool-calling/preview-thumb.webp" alt="Preview of Tools for LLMs step by step" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 29, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Tools for LLMs step by step</h3><p class="article-entry-description">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

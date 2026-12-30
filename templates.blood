@@ -1,0 +1,1678 @@
+namespace pagina_curriculum
+
+// Plantillas HTML del sitio. Transcripción de:
+// - app/layout.tsx (shell, inicializador de tema, metadata OG por defecto)
+// - components/site-header.tsx (marca gm., menú móvil, toggles)
+// - app/page.tsx (folio: hero, proyectos, tecnologías, experiencia, notas,
+//   credenciales y contacto)
+// - app/articulos/page.tsx + components/articles-explorer.tsx (biblioteca)
+// - app/articulos/[slug]/page.tsx (detalle + "seguir leyendo")
+// - app/consultoria/page.tsx (consultoría)
+// - app/sitemap.ts + app/robots.ts
+//
+// Desviaciones del original (documentadas en README.md):
+// - EN vive bajo `/en/...` en lugar de `?lang=en`; el atributo `lang` de
+//   <html> refleja el locale de la página (el original siempre emitía "es").
+// - Los previews de `/api/article-preview/<slug>` son archivos estáticos bajo
+//   `/assets/articles/<slug>/` (los copia el generador).
+// - Si un artículo no tuviera preview, el <img> se omite (el original
+//   mostraría una imagen rota del API 404).
+
+const SITE_BASE: str = "https://guillermojmontenegro.dev"
+
+const DEFAULT_TITLE: str = "Guillermo Montenegro | Software, Mobile & AI"
+const DEFAULT_DESCRIPTION: str =
+    "Desarrollo de software desde 2010. Android, iOS, web full stack, backend Java y Python, IA aplicada y automatización. Conocé mi trabajo y mi recorrido."
+const DEFAULT_OG_DESCRIPTION: str =
+    "Perfil profesional, experiencia y articulos técnicos escritos por Guillermo Montenegro."
+
+/// Escapa texto para contenido de elemento (html.escape_text del paquete html).
+fn esc(s: str) -> str {
+    html.escape_text(s)
+}
+
+/// Escapa texto para valores de atributo entre comillas.
+fn att(s: str) -> str {
+    html.escape_attr(s)
+}
+
+/// Equivalente al helper `t(es, en)` de app/page.tsx.
+fn t_sel(move es: str, move en: str, locale: Locale) -> str {
+    if locale is .Es {
+        es
+    } else {
+        en
+    }
+}
+
+/// Atributo href opcional: el original omite el atributo cuando el valor es
+/// undefined (Option .None).
+fn href_attr(href: Option<str>) -> str {
+    match href {
+        .Some(h) => std.text.concat(std.text.concat(" href=\"", att(h)), "\"")
+        .None => ""
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Header (components/site-header.tsx)
+// ---------------------------------------------------------------------------
+
+fn nav_link(href: str, label: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("<a href=\"")
+    out.push_str(att(href))
+    out.push_str("\">")
+    out.push_str(esc(label))
+    out.push_str("</a>")
+    out.finish()
+}
+
+/// components/theme-toggle.tsx. Las etiquetas llegan como data attributes para
+/// que js/theme.js pueda re-renderizar la etiqueta del próximo tema. El
+/// inicializador inline dejó data-theme=light por defecto, así que el estado
+/// inicial es claro (icono is-light, etiqueta del oscuro).
+fn theme_toggle_html(dark_label: str, light_label: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("<button type=\"button\" class=\"theme-toggle\"")
+    out.push_str(" data-dark-label=\"")
+    out.push_str(att(dark_label))
+    out.push_str("\" data-light-label=\"")
+    out.push_str(att(light_label))
+    out.push_str("\" aria-label=\"")
+    out.push_str(att(dark_label))
+    out.push_str("\" title=\"")
+    out.push_str(att(dark_label))
+    out.push_str("\">")
+    out.push_str("<span class=\"theme-toggle-icon is-light\" aria-hidden=\"true\"></span>")
+    out.push_str("</button>")
+    out.finish()
+}
+
+/// components/language-toggle.tsx: globo + código del OTRO locale en
+/// mayúsculas. `current_path` es la ruta canónica de la página actual (puede
+/// traer el prefijo /en si es una página EN).
+fn language_toggle_html(locale: Locale, current_path: str, switch_label: str) -> str {
+    let other_code = std.text.upper(locale_name(other_locale(locale)))
+    let aria = t_sel(
+        std.text.concat("Cambiar a ", switch_label),
+        std.text.concat("Switch to ", switch_label),
+        locale,
+    )
+    let out = std.text.Builder.new()
+    out.push_str("<a href=\"")
+    out.push_str(att(locale_switch_url(current_path, locale)))
+    out.push_str("\" class=\"language-toggle\" aria-label=\"")
+    out.push_str(att(aria))
+    out.push_str("\" title=\"")
+    out.push_str(att(aria))
+    out.push_str("\">")
+    out.push_str("<svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\">")
+    out.push_str("<circle cx=\"12\" cy=\"12\" r=\"10\" />")
+    out.push_str("<ellipse cx=\"12\" cy=\"12\" rx=\"4\" ry=\"10\" />")
+    out.push_str("<path d=\"M2 12h20\" />")
+    out.push_str("</svg>")
+    out.push_str(esc(other_code))
+    out.push_str("</a>")
+    out.finish()
+}
+
+pub fn site_header(locale: Locale, current_path: str) -> str {
+    let d = dictionary(locale)
+    let out = std.text.Builder.new()
+    out.push_str("<header class=\"editorial-header\">")
+    out.push_str("<div class=\"editorial-nav\">")
+    out.push_str("<a href=\"")
+    out.push_str(att(locale_url("/", locale)))
+    out.push_str("\" class=\"editorial-brand\" aria-label=\"Guillermo Montenegro\">")
+    out.push_str("<span class=\"monogram\">gm<span>.</span></span>")
+    out.push_str("</a>")
+    out.push_str("<button class=\"menu-trigger\" type=\"button\" aria-label=\"")
+    out.push_str(att(t_sel("Menú de navegación", "Navigation menu", locale)))
+    out.push_str("\" aria-expanded=\"false\" aria-controls=\"main-navigation\">")
+    out.push_str("☰")
+    out.push_str("</button>")
+    out.push_str("<div id=\"main-navigation\" class=\"editorial-links\">")
+    out.push_str("<nav aria-label=\"")
+    out.push_str(att(t_sel("Principal", "Main", locale)))
+    out.push_str("\">")
+    out.push_str(nav_link(locale_url("/#proyectos", locale), t_sel("Proyectos", "Projects", locale)))
+    out.push_str(nav_link(locale_url("/#skills", locale), d.nav.skills))
+    out.push_str(nav_link(locale_url("/#experiencia", locale), d.nav.experience))
+    out.push_str(nav_link(locale_url("/articulos", locale), d.nav.articles))
+    out.push_str(nav_link(locale_url("/consultoria", locale), d.nav.consulting))
+    out.push_str(nav_link(locale_url("/#contacto", locale), d.nav.contact))
+    out.push_str("</nav>")
+    out.push_str("<div class=\"editorial-controls\">")
+    out.push_str(theme_toggle_html(d.themeToggleToDark, d.themeToggleToLight))
+    out.push_str(language_toggle_html(locale, current_path, d.localeSwitchLabel))
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</header>")
+    out.finish()
+}
+
+// ---------------------------------------------------------------------------
+// Shell del documento (app/layout.tsx)
+// ---------------------------------------------------------------------------
+
+/// Inicializador de tema inline, textualmente el de app/layout.tsx.
+const THEME_INITIALIZER: str =
+    """
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();
+"""
+
+fn script_tag(src: str) -> str {
+    std.text.concat(std.text.concat("<script src=\"", src), "\" defer></script>")
+}
+
+/// Metadata del documento agrupada (title, description y OG): el shell no
+/// recibe siete strings yuxtapuestos, evitando transposiciones (lint
+/// swappable_str_params de blood-lint).
+struct PageMeta {
+    title: str,
+    description: str,
+    og_title: str,
+    og_description: str,
+    og_type: str,
+}
+
+/// Shell completo. `content` incluye el <main> de la página (con el header
+/// dentro, como en el original); `page_scripts` lleva los <script defer>
+/// específicos de la página (exploradores); el resto es común.
+pub fn html_document(locale: Locale, meta: PageMeta, content: str, page_scripts: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("<!doctype html>\n")
+    out.push_str("<html lang=\"")
+    out.push_str(att(locale_name(locale)))
+    out.push_str("\">\n")
+    out.push_str("<head>\n")
+    out.push_str("<meta charset=\"utf-8\" />\n")
+    out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n")
+    out.push_str("<title>")
+    out.push_str(esc(meta.title))
+    out.push_str("</title>\n")
+    out.push_str("<meta name=\"description\" content=\"")
+    out.push_str(att(meta.description))
+    out.push_str("\" />\n")
+    out.push_str("<meta property=\"og:title\" content=\"")
+    out.push_str(att(meta.og_title))
+    out.push_str("\" />\n")
+    out.push_str("<meta property=\"og:description\" content=\"")
+    out.push_str(att(meta.og_description))
+    out.push_str("\" />\n")
+    out.push_str("<meta property=\"og:type\" content=\"")
+    out.push_str(att(meta.og_type))
+    out.push_str("\" />\n")
+    out.push_str("<link rel=\"stylesheet\" href=\"/css/globals.css\" />\n")
+    out.push_str("<link rel=\"stylesheet\" href=\"/css/portfolio.css\" />\n")
+    out.push_str("<link rel=\"stylesheet\" href=\"/css/motion.css\" />\n")
+    out.push_str("<link rel=\"stylesheet\" href=\"/css/wasm-bg.css\" />\n")
+    out.push_str("</head>\n")
+    out.push_str("<body>\n")
+    out.push_str("<script>\n")
+    out.push_str(THEME_INITIALIZER)
+    out.push_str("</script>\n")
+    out.push_str("<canvas id=\"wasm-bg\" aria-hidden=\"true\"></canvas>\n")
+    out.push_str(content)
+    out.push_str("\n")
+    out.push_str(script_tag("/js/theme.js"))
+    out.push_str("\n")
+    out.push_str(script_tag("/js/menu.js"))
+    out.push_str("\n")
+    out.push_str(script_tag("/js/local-time.js"))
+    out.push_str("\n")
+    out.push_str(script_tag("/js/motion.js"))
+    out.push_str("\n")
+    out.push_str(page_scripts)
+    out.push_str(script_tag("/js/wasm-bg.js"))
+    out.push_str("\n</body>\n")
+    out.push_str("</html>\n")
+    out.finish()
+}
+
+// ---------------------------------------------------------------------------
+// Home (app/page.tsx)
+// ---------------------------------------------------------------------------
+
+pub struct ExpertiseGroup {
+    title: str,
+    description: str,
+    tools: Vec<str>,
+}
+
+/// Los cuatro grupos de `groups` en app/page.tsx (títulos y descripciones
+/// bilingües inline; las tools son idénticas en ambos locales).
+fn expertise_groups(locale: Locale) -> Vec<ExpertiseGroup> {
+    let groups: Vec<ExpertiseGroup> = [
+        ExpertiseGroup {
+            title: "AI Engineering",
+            description: t_sel(
+                "Con AIDZero pruebo cómo conectar agentes con herramientas a través de MCP. También trabajo con modelos locales y ajustes de modelos mediante LoRA.",
+                "With AIDZero I experiment with connecting agents to tools via MCP. I also work with local models and fine-tuning with LoRA.",
+                locale,
+            ),
+            tools: [
+                "Python",
+                "LLMs",
+                "MCP",
+                "Agent Skills",
+                "LangChain",
+                "Langflow",
+                "Langfuse",
+                "Ollama",
+                "PyTorch",
+                "LoRA",
+                "Codex",
+                "Claude Code",
+            ],
+        },
+        ExpertiseGroup {
+            title: "Mobile",
+            description: t_sel(
+                "Desarrollo aplicaciones nativas para Android e iOS. Trabajo tanto en las interfaces como en el almacenamiento local y la conexión con servicios web.",
+                "I build native Android and iOS apps, from the interface to local storage and web service integration.",
+                locale,
+            ),
+            tools: [
+                "Kotlin",
+                "Java",
+                "Jetpack Compose",
+                "MVVM",
+                "Room",
+                "Hilt",
+                "Coroutines",
+                "Flow",
+                "Swift",
+                "Objective-C",
+                "UIKit",
+                "SwiftUI",
+            ],
+        },
+        ExpertiseGroup {
+            title: "Web & Backend",
+            description: t_sel(
+                "Conecto la interfaz con lo que pasa detrás. Desarrollo web con React, Next.js y TypeScript, y servicios con Java y Python para productos y aplicaciones empresariales.",
+                "I connect the interface with what happens behind it. Web development with React, Next.js and TypeScript, and Java and Python services for products and business applications.",
+                locale,
+            ),
+            tools: [
+                "React",
+                "Next.js",
+                "TypeScript",
+                "JavaScript",
+                "Java",
+                "Python",
+                "FastAPI",
+                "REST APIs",
+                "SQLite",
+                "Docker",
+                "CI/CD",
+            ],
+        },
+        ExpertiseGroup {
+            title: t_sel("Automatización", "Automation", locale),
+            description: t_sel(
+                "Uno procesos, APIs y herramientas para resolver tareas operativas. Uso Power Automate, n8n y Python, e integro IA cuando aporta valor al flujo de trabajo.",
+                "I connect processes, APIs and tools to solve operational tasks. I use Power Automate, n8n and Python, integrating AI where it adds value to the workflow.",
+                locale,
+            ),
+            tools: [
+                "Power Automate",
+                "n8n",
+                "Python",
+                "REST APIs",
+                "Azure",
+                "GCP",
+                "Vertex AI",
+                "Tool Calling",
+            ],
+        },
+    ]
+    groups
+}
+
+/// Pestañas de especialidades (components/expertise-explorer.tsx) con el
+/// detalle inicial del grupo 0; js/expertise-explorer.js gestiona el click.
+fn expertise_explorer_html(groups: Vec<ExpertiseGroup>, label: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("<div class=\"expertise-explorer\">")
+    out.push_str("<div class=\"expertise-options\" role=\"group\" aria-label=\"")
+    out.push_str(att(label))
+    out.push_str("\">")
+    let count = groups.len()
+    let i: u64 = 0
+    while i < count {
+        let group = groups[i]
+        out.push_str("<button class=\"reveal\" type=\"button\" aria-pressed=\"")
+        out.push_str(if i == 0 { "true" } else { "false" })
+        out.push_str("\" aria-controls=\"expertise-detail\"")
+        out.push_str(" data-title=\"")
+        out.push_str(att(group.title))
+        out.push_str("\" data-description=\"")
+        out.push_str(att(group.description))
+        out.push_str("\" data-tools=\"")
+        let tools_joined: str = ""
+        let gti: u64 = 0
+        while gti < group.tools.len() {
+            if gti > 0 {
+                tools_joined = std.text.concat(tools_joined, "|")
+            }
+            tools_joined = std.text.concat(tools_joined, group.tools[gti])
+            gti = gti + 1
+        }
+        out.push_str(att(tools_joined))
+        out.push_str("\">")
+        out.push_str("<span>0${i + 1}</span>")
+        out.push_str(esc(group.title))
+        out.push_str("<span aria-hidden=\"true\">↗</span>")
+        out.push_str("</button>")
+        i = i + 1
+    }
+    out.push_str("</div>")
+    // Detalle inicial: grupo 0 (mismo markup que renderiza el JS al cambiar).
+    let first = groups[0]
+    out.push_str("<div id=\"expertise-detail\" class=\"expertise-detail reveal\" aria-live=\"polite\">")
+    out.push_str("<div class=\"expertise-content\">")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(first.title))
+    out.push_str("</p>")
+    out.push_str("<p class=\"expertise-description\">")
+    out.push_str(esc(first.description))
+    out.push_str("</p>")
+    out.push_str("<div class=\"editorial-tools\">")
+    let tools_count = first.tools.len()
+    let ti: u64 = 0
+    while ti < tools_count {
+        out.push_str("<span>")
+        out.push_str(esc(first.tools[ti]))
+        out.push_str("</span>")
+        ti = ti + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.finish()
+}
+
+pub fn render_home(locale: Locale) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let p = load_profile(locale)?
+    let articles = article_metas()?
+    let header = site_header(locale, locale_url("/", locale))
+    let out = std.text.Builder.new()
+
+    out.push_str("<main id=\"inicio\" class=\"page-shell portfolio-shell\">")
+    out.push_str(header)
+
+    // ---- Hero (folio-hero) ----
+    out.push_str("<section class=\"folio-hero\" aria-labelledby=\"intro-title\">")
+    out.push_str("<div class=\"city-print\" aria-hidden=\"true\"></div>")
+    out.push_str("<div class=\"folio-container\">")
+    out.push_str("<p class=\"hero-role\">")
+    out.push_str(esc(t_sel("Ingeniero de software", "Software engineer", locale)))
+    out.push_str("</p>")
+    out.push_str("<h1 id=\"intro-title\">Guillermo<br />Montenegro<span>.</span></h1>")
+    out.push_str("<p class=\"folio-intro\">")
+    out.push_str(esc(t_sel(
+        "Desde 2010 desarrollo aplicaciones móviles y web. Hoy también trabajo con agentes de IA y automatización.",
+        "I’ve been building mobile and web apps since 2010. These days I also work with AI agents and automation.",
+        locale,
+    )))
+    out.push_str("</p>")
+    out.push_str("<div class=\"folio-actions\">")
+    out.push_str("<a class=\"folio-button\" href=\"#contacto\">")
+    out.push_str(esc(t_sel("Hablemos", "Let’s talk", locale)))
+    out.push_str("<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path d=\"M5 19 19 5M5 5h14v14\" /></svg>")
+    out.push_str("</a>")
+    out.push_str("<a class=\"folio-download\" href=\"")
+    out.push_str(att(std.text.concat(std.text.concat("/assets/guillermo-montenegro-cv-", locale_name(locale)), ".pdf")))
+    out.push_str("\" download>")
+    out.push_str(esc(t_sel("Descargar CV", "Download CV", locale)))
+    out.push_str("<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><path d=\"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5\" /></svg>")
+    out.push_str("</a>")
+    out.push_str("</div>")
+    out.push_str("<p class=\"local-time\">")
+    out.push_str("<svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><path d=\"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z\" /><circle cx=\"12\" cy=\"10\" r=\"2.6\" /></svg>")
+    out.push_str("Buenos Aires, Argentina <span data-local-time></span>")
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Proyectos ----
+    out.push_str("<section id=\"proyectos\" class=\"folio-container folio-section\">")
+    out.push_str("<div class=\"folio-section-heading reveal\">")
+    out.push_str("<h2>")
+    out.push_str(esc(t_sel("Proyectos", "Projects", locale)))
+    out.push_str("</h2>")
+    out.push_str("<a")
+    out.push_str(href_attr(p.contact.github))
+    out.push_str(" class=\"folio-text-link\" target=\"_blank\" rel=\"noreferrer\">")
+    out.push_str(esc(t_sel("Ver GitHub", "View GitHub", locale)))
+    out.push_str(" ↗</a>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"folio-work-grid\">")
+    out.push_str("<a class=\"work-feature reveal\" href=\"https://github.com/guillermojmontenegro-hub/AIDZero\" target=\"_blank\" rel=\"noreferrer\">")
+    out.push_str("<div class=\"agent-diagram\" aria-hidden=\"true\">")
+    out.push_str("<span class=\"diagram-input\">prompt</span>")
+    out.push_str("<span class=\"diagram-connector\"></span>")
+    out.push_str("<strong>AID<span>Zero</span><small>AGENT RUNTIME</small></strong>")
+    out.push_str("<div class=\"diagram-outputs\"><span>LLM</span><span>TOOLS</span><span>MCP</span></div>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"work-caption\">")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(t_sel("Proyecto personal / Python", "Personal project / Python", locale)))
+    out.push_str("</p>")
+    out.push_str("<h3>AIDZero <span aria-hidden=\"true\">↗</span></h3>")
+    out.push_str("<p>")
+    out.push_str(esc(t_sel(
+        "Un runtime modular para agentes LLM. Herramientas locales, adaptadores de modelos, perfiles de agente y un gateway MCP para experimentar con automatización y orquestación.",
+        "A modular runtime for LLM agents. Local tools, model adapters, agent profiles and an MCP gateway for experimenting with automation and orchestration.",
+        locale,
+    )))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("</a>")
+    out.push_str("<article class=\"work-corporate reveal\">")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(t_sel("Experiencia corporativa", "Corporate experience", locale)))
+    out.push_str("</p>")
+    out.push_str("<h3>Mobile Computing</h3>")
+    out.push_str("<p>")
+    out.push_str(esc(t_sel(
+        "Durante casi doce años trabajé en aplicaciones y servicios para estos clientes.",
+        "For nearly twelve years I worked on apps and services for these clients.",
+        locale,
+    )))
+    out.push_str("</p>")
+    out.push_str("<ul class=\"client-ledger\">")
+    out.push_str("<li><strong>Walmart · HSBC · Samsung</strong><span>Android</span></li>")
+    out.push_str("<li><strong>Bagó · Banelco/Prisma</strong><span>Android / iOS</span></li>")
+    out.push_str("<li><strong>AB InBev</strong><span>Android / Java</span></li>")
+    out.push_str("<li><strong>Sociedad Rural Argentina</strong><span>React / Java</span></li>")
+    out.push_str("</ul>")
+    out.push_str("<a class=\"folio-text-link\" href=\"#experiencia\">")
+    out.push_str(esc(t_sel("Ver el recorrido", "Explore my background", locale)))
+    out.push_str(" ↓</a>")
+    out.push_str("</article>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Tecnologías ----
+    out.push_str("<section id=\"skills\" class=\"expertise-section\">")
+    out.push_str("<div class=\"folio-container folio-section\">")
+    out.push_str("<div class=\"folio-section-heading reveal\">")
+    out.push_str("<h2>")
+    out.push_str(esc(t_sel("Tecnologías", "Skills", locale)))
+    out.push_str("</h2>")
+    out.push_str("</div>")
+    out.push_str(expertise_explorer_html(
+        expertise_groups(locale),
+        t_sel("Explorar especialidades", "Explore expertise", locale),
+    ))
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Experiencia (journey) ----
+    out.push_str("<section id=\"experiencia\" class=\"folio-container folio-section journey-section\">")
+    out.push_str("<div class=\"journey-heading reveal\">")
+    out.push_str("<img class=\"journey-photo\" src=\"/assets/guillermo-montenegro.jpg\" width=\"108\" height=\"108\" alt=\"")
+    out.push_str(att(p.name))
+    out.push_str("\" />")
+    out.push_str("<h2>")
+    out.push_str(esc(t_sel("Experiencia", "Experience", locale)))
+    out.push_str("</h2>")
+    out.push_str("<p>")
+    out.push_str(esc(t_sel(
+        "Empecé en control de calidad industrial. En 2010 pasé al desarrollo de software y más adelante fundé el área de I+D de Mobile Computing, que dirigí durante cuatro años.",
+        "I started in industrial quality control. In 2010 I moved into software development and later founded the R&D team at Mobile Computing, which I led for four years.",
+        locale,
+    )))
+    out.push_str("</p>")
+    out.push_str("<a href=\"")
+    out.push_str(att(std.text.concat(std.text.concat("/assets/guillermo-montenegro-cv-", locale_name(locale)), ".pdf")))
+    out.push_str("\" download class=\"folio-text-link\">")
+    out.push_str(esc(t_sel("El CV completo", "The full CV", locale)))
+    out.push_str(" ↓</a>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"journey-list\">")
+    let exp_count = p.experience.len()
+    let ei: u64 = 0
+    while ei < exp_count {
+        let item = p.experience[ei]
+        out.push_str("<details class=\"journey-entry reveal\"")
+        if ei == 0 {
+            out.push_str(" open")
+        }
+        out.push_str(">")
+        out.push_str("<summary>")
+        out.push_str("<span class=\"journey-period\">")
+        out.push_str(esc(item.period))
+        out.push_str("</span>")
+        out.push_str("<span>")
+        out.push_str("<h3>")
+        out.push_str(esc(item.company))
+        out.push_str("</h3>")
+        out.push_str("<span class=\"journey-role\">")
+        out.push_str(esc(item.role))
+        out.push_str("</span>")
+        out.push_str("</span>")
+        out.push_str("<span class=\"journey-toggle\" aria-hidden=\"true\">+</span>")
+        out.push_str("</summary>")
+        out.push_str("<ul>")
+        let hl_count = item.highlights.len()
+        let hi: u64 = 0
+        while hi < hl_count {
+            out.push_str("<li>")
+            out.push_str(esc(item.highlights[hi]))
+            out.push_str("</li>")
+            hi = hi + 1
+        }
+        out.push_str("</ul>")
+        out.push_str("</details>")
+        ei = ei + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Últimos artículos ----
+    out.push_str("<section class=\"folio-container folio-section notes-section\">")
+    out.push_str("<div class=\"folio-section-heading reveal\">")
+    out.push_str("<h2>")
+    out.push_str(esc(t_sel("Últimos artículos", "Latest articles", locale)))
+    out.push_str("</h2>")
+    out.push_str("<a class=\"folio-text-link\" href=\"")
+    out.push_str(att(locale_url("/articulos", locale)))
+    out.push_str("\">")
+    let explore_label = if locale is .Es {
+        "Explorar los ${articles.len()} artículos"
+    } else {
+        "Explore all ${articles.len()} articles"
+    }
+    out.push_str(esc(explore_label))
+    out.push_str(" ↗</a>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"folio-notes\">")
+    let note_count = if articles.len() > 3 { 3 } else { articles.len() }
+    let ni: u64 = 0
+    while ni < note_count {
+        let a = articles[ni]
+        out.push_str("<a class=\"folio-note reveal\" href=\"")
+        out.push_str(att(article_url(a.slug, locale)))
+        out.push_str("\">")
+        out.push_str("<div class=\"note-cover\">")
+        match article_preview_url(a.slug, true)? {
+            .Some(preview) => {
+                out.push_str("<img class=\"note-thumbnail\" src=\"")
+                out.push_str(att(preview))
+                out.push_str("\" alt=\"\" width=\"220\" height=\"138\" />")
+            }
+            .None => {}
+        }
+        out.push_str("</div>")
+        out.push_str("<div>")
+        out.push_str("<p class=\"eyebrow\">")
+        if a.tags.len() > 0 {
+            let tag_end = if a.tags.len() > 2 { 2 } else { a.tags.len() }
+            let joined: str = ""
+            let ti: u64 = 0
+            while ti < tag_end {
+                if ti > 0 {
+                    joined = std.text.concat(joined, " / ")
+                }
+                joined = std.text.concat(joined, a.tags[ti])
+                ti = ti + 1
+            }
+            out.push_str(esc(std.text.concat(joined, " · ")))
+        }
+        out.push_str(esc(format_article_date(a.date, locale)))
+        out.push_str("</p>")
+        out.push_str("<h3>")
+        out.push_str(esc(a.title))
+        out.push_str("</h3>")
+        out.push_str("<p>")
+        out.push_str(esc(a.description))
+        out.push_str("</p>")
+        out.push_str("</div>")
+        out.push_str("<span class=\"note-arrow\" aria-hidden=\"true\">↗</span>")
+        out.push_str("</a>")
+        ni = ni + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Formación e idiomas ----
+    out.push_str("<section class=\"folio-container folio-credentials reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(t_sel("Formación", "Education", locale)))
+    out.push_str("</p>")
+    let edu_count = p.education.len()
+    let ei2: u64 = 0
+    while ei2 < edu_count {
+        let e = p.education[ei2]
+        out.push_str("<p><strong>")
+        out.push_str(esc(e.title))
+        out.push_str("</strong><br /><span>")
+        out.push_str(esc(std.text.concat(std.text.concat(e.institution, " · "), e.period)))
+        out.push_str("</span></p>")
+        ei2 = ei2 + 1
+    }
+    out.push_str("</div>")
+    out.push_str("<div>")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(t_sel("Idiomas", "Languages", locale)))
+    out.push_str("</p>")
+    let lang_count = p.languages.len()
+    let li: u64 = 0
+    while li < lang_count {
+        let l = p.languages[li]
+        out.push_str("<p><strong>")
+        out.push_str(esc(l.name))
+        out.push_str("</strong> <span>— ")
+        out.push_str(esc(l.level))
+        out.push_str("</span></p>")
+        li = li + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Contacto (footer) ----
+    out.push_str("<footer id=\"contacto\" class=\"folio-contact\">")
+    out.push_str("<div class=\"folio-container reveal\">")
+    out.push_str("<p class=\"eyebrow\">")
+    out.push_str(esc(t_sel("Disponible para nuevos proyectos", "Open to new projects", locale)))
+    out.push_str("</p>")
+    out.push_str("<h2>")
+    out.push_str(esc(t_sel("¿Hablamos?", "Let’s talk.", locale)))
+    out.push_str("</h2>")
+    out.push_str("<a class=\"contact-email\" href=\"mailto:")
+    out.push_str(att(p.contact.email))
+    out.push_str("\">")
+    out.push_str(esc(p.contact.email))
+    out.push_str("<span aria-hidden=\"true\">↗</span></a>")
+    out.push_str("<div class=\"contact-bottom\">")
+    out.push_str("<span>Guillermo J. Montenegro<br />")
+    out.push_str(esc(p.headline))
+    out.push_str("</span>")
+    out.push_str("<div>")
+    out.push_str("<a")
+    out.push_str(href_attr(p.contact.linkedin))
+    out.push_str(" target=\"_blank\" rel=\"noreferrer\">LinkedIn ↗</a>")
+    out.push_str("<a")
+    out.push_str(href_attr(p.contact.github))
+    out.push_str(" target=\"_blank\" rel=\"noreferrer\">GitHub ↗</a>")
+    match p.contact.whatsapp {
+        .Some(w) => {
+            out.push_str("<a href=\"https://wa.me/")
+            out.push_str(att(digits_only(w)))
+            out.push_str("\" target=\"_blank\" rel=\"noreferrer\">WhatsApp ↗</a>")
+        }
+        .None => {}
+    }
+    match p.contact.telegram {
+        .Some(tg) => {
+            out.push_str("<a href=\"https://t.me/")
+            out.push_str(att(tg))
+            out.push_str("\" target=\"_blank\" rel=\"noreferrer\">Telegram ↗</a>")
+        }
+        .None => {}
+    }
+    out.push_str("</div>")
+    out.push_str("<a href=\"#inicio\">")
+    out.push_str(esc(t_sel("Volver arriba", "Back to top", locale)))
+    out.push_str(" ↑</a>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</footer>")
+    out.push_str("</main>")
+
+    let content = out.finish()
+    let scripts = script_tag("/js/expertise-explorer.js")
+    html_document(
+        locale,
+        PageMeta {
+            title: DEFAULT_TITLE,
+            description: DEFAULT_DESCRIPTION,
+            og_title: DEFAULT_TITLE,
+            og_description: DEFAULT_OG_DESCRIPTION,
+            og_type: "website",
+        },
+        content,
+        std.text.concat(scripts, "\n"),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Biblioteca (app/articulos/page.tsx + components/articles-explorer.tsx)
+// ---------------------------------------------------------------------------
+
+pub fn render_articles(locale: Locale) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let p = load_profile(locale)?
+    let articles = article_metas()?
+    let d = dictionary(locale)
+    let header = site_header(locale, locale_url("/articulos", locale))
+    let count = articles.len()
+    let out = std.text.Builder.new()
+
+    out.push_str("<main class=\"page-shell articles-shell\">")
+    out.push_str(header)
+    out.push_str("<section class=\"container page-intro reveal\">")
+    out.push_str("<a href=\"")
+    out.push_str(att(locale_url("/", locale)))
+    out.push_str("\" class=\"back-link\">")
+    out.push_str(esc(d.articles.backToProfile))
+    out.push_str("</a>")
+    out.push_str("<div class=\"page-intro-grid\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker\">")
+    out.push_str(esc(d.articles.libraryKicker))
+    out.push_str("</p>")
+    out.push_str("<h1 class=\"page-title\">")
+    out.push_str(esc(std.text.concat(std.text.concat(d.articles.libraryTitle, " "), p.name)))
+    out.push_str("</h1>")
+    out.push_str("<p class=\"page-copy\">")
+    out.push_str(esc(d.articles.libraryCopy))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"insight-grid\">")
+    out.push_str("<article class=\"insight-card card\"><strong>")
+    out.push_str("$count")
+    out.push_str("</strong><span>")
+    out.push_str(esc(d.articles.ownArticles))
+    out.push_str("</span></article>")
+    out.push_str("<article class=\"insight-card card\"><strong>")
+    out.push_str("$count")
+    out.push_str("</strong><span>")
+    out.push_str(esc(d.articles.topicsToExplore))
+    out.push_str("</span></article>")
+    out.push_str("<article class=\"insight-card card\"><strong>100%</strong><span>")
+    out.push_str(esc(d.articles.experienceLinkedContent))
+    out.push_str("</span></article>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("<article class=\"author-note card\">")
+    out.push_str("<p class=\"author-note-title\">")
+    out.push_str(esc(d.articles.whyLibraryMatters))
+    out.push_str("</p>")
+    out.push_str("<p>")
+    out.push_str(esc(d.articles.whyLibraryCopy))
+    out.push_str("</p>")
+    out.push_str("</article>")
+    out.push_str("</section>")
+
+    // ---- Explorer (toolbar + grilla + empty state) ----
+    out.push_str("<section class=\"container section-shell\">")
+    out.push_str("<div class=\"article-explorer\">")
+    out.push_str("<section class=\"card explorer-toolbar reveal\">")
+    out.push_str("<div class=\"explorer-toolbar-top\">")
+    out.push_str("<label class=\"search-field\">")
+    out.push_str("<span class=\"search-label\">")
+    out.push_str(esc(d.articles.searchLabel))
+    out.push_str("</span>")
+    out.push_str("<span class=\"search-input-wrap\">")
+    out.push_str("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m21 21-4.35-4.35m2.35-5.4A7.75 7.75 0 1 1 3.5 11.25a7.75 7.75 0 0 1 15.5 0Z\" /></svg>")
+    out.push_str("<input class=\"search-input\" type=\"search\" placeholder=\"")
+    out.push_str(att(d.articles.searchPlaceholder))
+    out.push_str("\" />")
+    out.push_str("</span>")
+    out.push_str("</label>")
+    out.push_str("<div class=\"explorer-summary\">")
+    out.push_str("<p class=\"explorer-results\"")
+    out.push_str(" data-summary-es-singular=\"{n} articulo visible\"")
+    out.push_str(" data-summary-es-plural=\"{n} articulos visibles\"")
+    out.push_str(" data-summary-en-singular=\"{n} visible article\"")
+    out.push_str(" data-summary-en-plural=\"{n} visible articles\"")
+    out.push_str(">")
+    out.push_str(esc(results_summary(locale, count)))
+    out.push_str("</p>")
+    out.push_str("<button type=\"button\" class=\"inline-action\" style=\"display:none\">")
+    out.push_str(esc(d.articles.clearFilters))
+    out.push_str("</button>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    out.push_str("<section class=\"article-library-grid\">")
+    let i: u64 = 0
+    while i < count {
+        let a = articles[i]
+        out.push_str("<a class=\"article-library-card card reveal card-link\" href=\"")
+        out.push_str(att(article_url(a.slug, locale)))
+        out.push_str("\" data-search=\"")
+        out.push_str(att(std.text.lower(std.text.concat(std.text.concat(a.title, " "), a.description))))
+        out.push_str("\" style=\"--delay: ${i * 80}ms")
+        match article_preview_url(a.slug, true)? {
+            .Some(preview) => {
+                out.push_str("; --article-image: url(\"")
+                out.push_str(att(preview))
+                out.push_str("\")")
+            }
+            .None => {}
+        }
+        out.push_str("\">")
+        out.push_str("<div class=\"article-library-card-content\">")
+        out.push_str("<div class=\"article-library-card-top\">")
+        out.push_str("<div class=\"meta-row article-library-card-meta\">")
+        out.push_str("<span>")
+        out.push_str(esc(format_article_date(a.date, locale)))
+        out.push_str("</span>")
+        out.push_str("<span>")
+        out.push_str(esc(std.text.concat(std.text.concat(d.articles.by, " "), p.name)))
+        out.push_str("</span>")
+        out.push_str("</div>")
+        out.push_str("<h2 class=\"article-entry-title article-library-card-title\">")
+        out.push_str(esc(a.title))
+        out.push_str("</h2>")
+        out.push_str("<p class=\"article-entry-description article-library-card-description\">")
+        out.push_str(esc(a.description))
+        out.push_str("</p>")
+        out.push_str("</div>")
+        out.push_str("<div class=\"article-library-card-bottom\">")
+        out.push_str("<span class=\"article-library-card-link\">")
+        out.push_str(esc(d.articles.read))
+        out.push_str("</span>")
+        out.push_str("</div>")
+        out.push_str("</div>")
+        out.push_str("</a>")
+        i = i + 1
+    }
+    out.push_str("</section>")
+
+    out.push_str("<section class=\"card empty-state reveal\" style=\"display:none\">")
+    out.push_str("<p class=\"empty-state-title\">")
+    out.push_str(esc(d.articles.noResultsTitle))
+    out.push_str("</p>")
+    out.push_str("<p class=\"empty-state-copy\">")
+    out.push_str(esc(d.articles.noResultsCopy))
+    out.push_str("</p>")
+    out.push_str("</section>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+    out.push_str("</main>")
+
+    let content = out.finish()
+    let scripts = script_tag("/js/articles-explorer.js")
+    html_document(
+        locale,
+        PageMeta {
+            title: "Artículos | Guillermo Montenegro",
+            description: "Biblioteca de articulos técnicos escritos por Guillermo Montenegro sobre IA, agentes, modelos y software.",
+            og_title: DEFAULT_TITLE,
+            og_description: DEFAULT_OG_DESCRIPTION,
+            og_type: "website",
+        },
+        content,
+        std.text.concat(scripts, "\n"),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Detalle (app/articulos/[slug]/page.tsx)
+// ---------------------------------------------------------------------------
+
+fn mini_card_html(
+    meta: ArticleMeta,
+    locale: Locale,
+    author_name: str,
+    preview_alt: str,
+) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = std.text.Builder.new()
+    out.push_str("<a href=\"")
+    out.push_str(att(article_url(meta.slug, locale)))
+    out.push_str("\" class=\"article-mini-card card reveal card-link\">")
+    out.push_str("<div class=\"article-mini-media\">")
+    match article_preview_url(meta.slug, true)? {
+        .Some(preview) => {
+            out.push_str("<img src=\"")
+            out.push_str(att(preview))
+            out.push_str("\" alt=\"")
+            out.push_str(att(std.text.concat(std.text.concat(preview_alt, " "), meta.title)))
+            out.push_str("\" class=\"cover-image\" />")
+        }
+        .None => {}
+    }
+    out.push_str("</div>")
+    out.push_str("<div class=\"article-mini-content\">")
+    out.push_str("<div class=\"meta-row\">")
+    out.push_str("<span>")
+    out.push_str(esc(format_article_date(meta.date, locale)))
+    out.push_str("</span>")
+    out.push_str("<span>")
+    out.push_str(esc(std.text.concat(std.text.concat(dictionary(locale).articleDetail.by, " "), author_name)))
+    out.push_str("</span>")
+    out.push_str("</div>")
+    out.push_str("<h3 class=\"article-entry-title\">")
+    out.push_str(esc(meta.title))
+    out.push_str("</h3>")
+    out.push_str("<p class=\"article-entry-description\">")
+    out.push_str(esc(meta.description))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("</a>")
+    out.finish()
+}
+
+/// `None` si el slug no existe (el generador responde 404).
+pub fn render_article_detail(locale: Locale, slug: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let article = match article_by_slug(slug)? {
+        .Some(a) => a
+        .None => return .None
+    }
+    let p = load_profile(locale)?
+    let d = dictionary(locale)
+    let header = site_header(locale, locale_url(std.text.concat("/articulos/", slug), locale))
+    let out = std.text.Builder.new()
+
+    out.push_str("<main class=\"page-shell article-detail-shell\">")
+    out.push_str(header)
+    out.push_str("<section class=\"container page-intro reveal\">")
+    out.push_str("<a href=\"")
+    out.push_str(att(locale_url("/articulos", locale)))
+    out.push_str("\" class=\"back-link\">")
+    out.push_str(esc(d.articleDetail.backToArticles))
+    out.push_str("</a>")
+    out.push_str("<div class=\"article-hero-grid\">")
+    out.push_str("<div class=\"article-hero-copy\">")
+    out.push_str("<p class=\"section-kicker\">")
+    out.push_str(esc(d.articleDetail.articleKicker))
+    out.push_str("</p>")
+    out.push_str("<h1 class=\"page-title\">")
+    out.push_str(esc(article.title))
+    out.push_str("</h1>")
+    out.push_str("<p class=\"page-copy\">")
+    out.push_str(esc(article.description))
+    out.push_str("</p>")
+    out.push_str("<div class=\"meta-row spacious-meta\">")
+    out.push_str("<span>")
+    out.push_str(esc(format_article_date(article.date, locale)))
+    out.push_str("</span>")
+    out.push_str("<span>")
+    out.push_str(esc(std.text.concat(std.text.concat(d.articleDetail.writtenBy, " "), p.name)))
+    out.push_str("</span>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"article-cover-card card\">")
+    match article_preview_url(article.slug, false)? {
+        .Some(preview) => {
+            out.push_str("<img src=\"")
+            out.push_str(att(preview))
+            out.push_str("\" alt=\"")
+            out.push_str(att(std.text.concat(std.text.concat(d.articleDetail.previewAlt, " "), article.title)))
+            out.push_str("\" class=\"cover-image\" />")
+        }
+        .None => {}
+    }
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    out.push_str("<section class=\"container article-reading-main\">")
+    out.push_str("<article class=\"article-paper card reveal\">")
+    out.push_str("<div class=\"article-content\">")
+    out.push_str(article.content_html)
+    out.push_str("</div>")
+    out.push_str("</article>")
+    out.push_str("</section>")
+
+    out.push_str("<section class=\"container section-shell\">")
+    out.push_str("<div class=\"section-heading-row reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker\">")
+    out.push_str(esc(d.articleDetail.keepReadingKicker))
+    out.push_str("</p>")
+    out.push_str("<h2 class=\"section-title\">")
+    out.push_str(esc(std.text.concat(std.text.concat(d.articleDetail.keepReadingTitle, " "), p.name)))
+    out.push_str("</h2>")
+    out.push_str("</div>")
+    out.push_str("<p class=\"section-copy\">")
+    out.push_str(esc(d.articleDetail.keepReadingCopy))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"related-grid\">")
+    // "seguir leyendo": metas excluyendo el actual, las 3 primeras.
+    let metas = article_metas()?
+    let related: Vec<ArticleMeta> = []
+    let mi: u64 = 0
+    while mi < metas.len() && related.len() < 3 {
+        let m = metas[mi]
+        if m.slug != slug {
+            related.push(m.clone())
+        }
+        mi = mi + 1
+    }
+    let ri: u64 = 0
+    while ri < related.len() {
+        out.push_str(mini_card_html(related[ri], locale, p.name, d.articleDetail.previewAlt)?)
+        ri = ri + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+    out.push_str("</main>")
+
+    let content = out.finish()
+    .Some(html_document(
+        locale,
+        PageMeta {
+            title: std.text.concat(article.title, " | Guillermo Montenegro"),
+            description: article.description.clone(),
+            og_title: article.title,
+            og_description: article.description,
+            og_type: "article",
+        },
+        content,
+        "",
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// Consultoría (app/consultoria/page.tsx)
+// ---------------------------------------------------------------------------
+
+struct Triple {
+    a: str,
+    b: str,
+    c: str,
+}
+
+struct ConsultingCopy {
+    eyebrow: str,
+    title: str,
+    lead: str,
+    availability: str,
+    primary_action: str,
+    secondary_action: str,
+    proof: Vec<Triple>,
+    approach_kicker: str,
+    approach_title: str,
+    approach_copy: str,
+    services: Vec<Triple>,
+    process_kicker: str,
+    process_title: str,
+    steps: Vec<Triple>,
+    audience_kicker: str,
+    audience_title: str,
+    audience: Vec<str>,
+    cta_kicker: str,
+    cta_title: str,
+    cta_copy: str,
+    email_action: str,
+    telegram_action: str,
+    whatsapp_action: str,
+    profile_action: str,
+}
+
+/// Textos de `copy` en app/consultoria/page.tsx (idénticos en el original,
+/// que también fija el asunto del mailto en español en ambas lenguas).
+fn consulting_copy(locale: Locale) -> ConsultingCopy {
+    if locale is .Es {
+        ConsultingCopy {
+            eyebrow: "Consultoría informática para pequeños negocios",
+            title: "Mejorá tu operación sin empezar de cero.",
+            lead: "Ordeno y conecto la tecnología de tu negocio para que trabajes con menos tareas manuales, más información útil y un control real de la operación.",
+            availability: "Diagnóstico inicial",
+            primary_action: "Hablemos de tu negocio",
+            secondary_action: "Conocer el enfoque",
+            proof: [
+                Triple { a: "01", b: "Sin gastos innecesarios", c: "Primero se aprovecha lo que ya tenés." },
+                Triple { a: "02", b: "A tu medida", c: "Soluciones que acompañan tu forma de trabajar." },
+                Triple { a: "03", b: "Con control", c: "Datos centralizados, respaldados y accesibles." },
+            ],
+            approach_kicker: "El enfoque",
+            approach_title: "Tecnología práctica, pensada para el día a día del negocio.",
+            approach_copy: "No se trata de sumar herramientas por moda. Se trata de detectar dónde se pierde tiempo, dónde falta información y qué puede simplificarse con una solución realista.",
+            services: [
+                Triple { a: "reuse", b: "Aprovechar antes de comprar", c: "Reviso el hardware actual y priorizo reutilizarlo, repararlo o complementarlo con equipos reacondicionados cuando convenga. La inversión se destina a lo que de verdad mejora el trabajo." },
+                Triple { a: "unify", b: "Una sola vista de la información", c: "Integro los datos importantes del negocio —clientes, ventas, tareas, stock o documentos— para evitar planillas dispersas, duplicación y decisiones a ciegas." },
+                Triple { a: "automate", b: "Software y automatización a medida", c: "Desarrollo herramientas simples que encajan con tu operación. Las tareas repetitivas pueden automatizarse e incorporar IA cuando aporte velocidad, asistencia o mejores respuestas." },
+                Triple { a: "secure", b: "Seguridad sin complejidad", c: "Organizo accesos, copias de respaldo y buenas prácticas para que la información esté protegida, disponible y bajo control del negocio." },
+            ],
+            process_kicker: "Cómo trabajamos",
+            process_title: "Un avance gradual, con prioridades claras.",
+            steps: [
+                Triple { a: "01", b: "Entender la operación", c: "Relevamos cómo se trabaja hoy, qué información importa y dónde aparecen los problemas." },
+                Triple { a: "02", b: "Definir un plan posible", c: "Priorizamos mejoras de impacto rápido y armamos una hoja de ruta acorde al presupuesto." },
+                Triple { a: "03", b: "Implementar por etapas", c: "Conectamos, automatizamos o desarrollamos lo necesario sin frenar el negocio." },
+                Triple { a: "04", b: "Dejar capacidad instalada", c: "Documentación, capacitación y una base preparada para seguir creciendo." },
+            ],
+            audience_kicker: "Para quién es",
+            audience_title: "Para negocios que necesitan que la tecnología acompañe, no complique.",
+            audience: [
+                "Comercios y servicios",
+                "Oficinas y estudios profesionales",
+                "Emprendimientos en crecimiento",
+                "Equipos que dependen de planillas, WhatsApp y tareas manuales",
+            ],
+            cta_kicker: "Empecemos con lo que ya tenés",
+            cta_title: "Tu próximo sistema puede empezar con una buena conversación.",
+            cta_copy: "Contame cómo funciona hoy tu negocio y qué te gustaría mejorar. Evaluamos una primera etapa concreta, sin comprometerte a inversiones grandes.",
+            email_action: "Escribirme ahora",
+            telegram_action: "Abrir Telegram",
+            whatsapp_action: "Enviar WhatsApp",
+            profile_action: "Ver perfil profesional",
+        }
+    } else {
+        ConsultingCopy {
+            eyebrow: "IT consulting for small businesses",
+            title: "Improve your operations without starting from scratch.",
+            lead: "I organize and connect your business technology so you can work with fewer manual tasks, more useful information, and real operational control.",
+            availability: "Initial assessment",
+            primary_action: "Let's talk about your business",
+            secondary_action: "See the approach",
+            proof: [
+                Triple { a: "01", b: "No unnecessary spend", c: "Start by making the most of what you already have." },
+                Triple { a: "02", b: "Built around you", c: "Solutions that fit the way you work." },
+                Triple { a: "03", b: "In control", c: "Centralized, backed-up, accessible data." },
+            ],
+            approach_kicker: "The approach",
+            approach_title: "Practical technology, designed for daily business work.",
+            approach_copy: "This is not about adding tools because they are trendy. It is about finding where time is lost, where information is missing, and what can be made simpler with a realistic solution.",
+            services: [
+                Triple { a: "reuse", b: "Make the most of what you have", c: "I assess your current hardware and prioritize reusing, repairing, or complementing it with refurbished equipment where appropriate. Investment goes to what truly improves the work." },
+                Triple { a: "unify", b: "One view of your information", c: "I bring together essential business data —customers, sales, tasks, inventory, or documents— to avoid scattered spreadsheets, duplication, and blind decisions." },
+                Triple { a: "automate", b: "Custom software and automation", c: "I build simple tools that fit your operations. Repetitive work can be automated and enhanced with AI when it adds speed, assistance, or better responses." },
+                Triple { a: "secure", b: "Security without complexity", c: "I organize access, backups, and good practices so your information is protected, available, and under the business's control." },
+            ],
+            process_kicker: "How we work",
+            process_title: "Gradual progress, with clear priorities.",
+            steps: [
+                Triple { a: "01", b: "Understand the operation", c: "We map how work gets done today, what information matters, and where problems occur." },
+                Triple { a: "02", b: "Define a feasible plan", c: "We prioritize high-impact improvements and shape a roadmap that matches the budget." },
+                Triple { a: "03", b: "Implement in stages", c: "We connect, automate, or build what is needed without stopping the business." },
+                Triple { a: "04", b: "Leave capability in place", c: "Documentation, training, and a foundation ready to keep growing." },
+            ],
+            audience_kicker: "Who it is for",
+            audience_title: "For businesses that need technology to help, not complicate things.",
+            audience: [
+                "Retail and service businesses",
+                "Offices and professional firms",
+                "Growing ventures",
+                "Teams relying on spreadsheets, WhatsApp, and manual work",
+            ],
+            cta_kicker: "Start with what you have",
+            cta_title: "Your next system can start with a good conversation.",
+            cta_copy: "Tell me how your business works today and what you would like to improve. We can evaluate a concrete first stage without committing to major investments.",
+            email_action: "Email me now",
+            telegram_action: "Open Telegram",
+            whatsapp_action: "Message on WhatsApp",
+            profile_action: "View professional profile",
+        }
+    }
+}
+
+/// ServiceIcon del original (4 paths por nombre).
+fn service_icon_html(name: str) -> str {
+    let paths = if name == "reuse" {
+        "<path d=\"M7 7h9.5l-2.6-2.6M17 17H7.5l2.6 2.6\" /><path d=\"M17 7a7 7 0 0 1 0 10M7 17a7 7 0 0 1 0-10\" />"
+    } else if name == "unify" {
+        "<rect x=\"4\" y=\"5\" width=\"16\" height=\"5\" rx=\"1.5\" /><rect x=\"4\" y=\"14\" width=\"16\" height=\"5\" rx=\"1.5\" /><path d=\"M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4\" />"
+    } else if name == "automate" {
+        "<path d=\"M13 3 5.5 13H11l-1 8L18.5 11H13z\" />"
+    } else {
+        "<path d=\"M12 3.5 19 6v5.2c0 4.4-3 7.6-7 9.3-4-1.7-7-4.9-7-9.3V6z\" /><path d=\"m9 12 2 2 4-4\" />"
+    }
+    std.text.concat(
+        std.text.concat("<span class=\"consulting-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" focusable=\"false\">", paths),
+        "</svg></span>",
+    )
+}
+
+pub fn render_consulting(locale: Locale) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let p = load_profile(locale)?
+    let c = consulting_copy(locale)
+    let header = site_header(locale, locale_url("/consultoria", locale))
+    let mailto = std.text.concat(
+        std.text.concat(std.text.concat("mailto:", att(p.contact.email)), "?subject="),
+        encode_uri_component("Consulta sobre consultoría informática"),
+    )
+    let out = std.text.Builder.new()
+
+    out.push_str("<main class=\"page-shell consulting-shell\">")
+    out.push_str(header)
+
+    // ---- Hero ----
+    out.push_str("<section class=\"container consulting-hero\">")
+    out.push_str("<div class=\"consulting-hero-glow\" aria-hidden=\"true\"></div>")
+    out.push_str("<div class=\"consulting-hero-copy reveal\">")
+    out.push_str("<div class=\"hero-intro-row\">")
+    out.push_str("<p class=\"section-kicker\">")
+    out.push_str(esc(c.eyebrow))
+    out.push_str("</p>")
+    out.push_str("<span class=\"availability-pill\"><span aria-hidden=\"true\"></span>")
+    out.push_str(esc(c.availability))
+    out.push_str("</span>")
+    out.push_str("</div>")
+    out.push_str("<h1 class=\"consulting-title\">")
+    out.push_str(esc(c.title))
+    out.push_str("</h1>")
+    out.push_str("<p class=\"consulting-lead\">")
+    out.push_str(esc(c.lead))
+    out.push_str("</p>")
+    out.push_str("<div class=\"hero-actions\">")
+    out.push_str("<a class=\"button-primary\" href=\"")
+    out.push_str(mailto)
+    out.push_str("\">")
+    out.push_str(esc(c.primary_action))
+    out.push_str("</a>")
+    out.push_str("<a class=\"button-secondary\" href=\"#enfoque\">")
+    out.push_str(esc(c.secondary_action))
+    out.push_str("</a>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"consulting-proof-grid reveal\" style=\"--delay: 120ms\">")
+    let pi: u64 = 0
+    while pi < c.proof.len() {
+        let item = c.proof[pi]
+        out.push_str("<article class=\"consulting-proof-card\">")
+        out.push_str("<span>")
+        out.push_str(esc(item.a))
+        out.push_str("</span>")
+        out.push_str("<h2>")
+        out.push_str(esc(item.b))
+        out.push_str("</h2>")
+        out.push_str("<p>")
+        out.push_str(esc(item.c))
+        out.push_str("</p>")
+        out.push_str("</article>")
+        pi = pi + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Enfoque (01) ----
+    out.push_str("<section id=\"enfoque\" class=\"container section-shell\">")
+    out.push_str("<div class=\"section-heading-row reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker numbered-kicker\"><span>01</span>")
+    out.push_str(esc(c.approach_kicker))
+    out.push_str("</p>")
+    out.push_str("<h2 class=\"section-title\">")
+    out.push_str(esc(c.approach_title))
+    out.push_str("</h2>")
+    out.push_str("</div>")
+    out.push_str("<p class=\"section-copy\">")
+    out.push_str(esc(c.approach_copy))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"consulting-services-grid\">")
+    let si: u64 = 0
+    while si < c.services.len() {
+        let s = c.services[si]
+        out.push_str("<article class=\"consulting-service-card reveal\" style=\"--delay: ${si * 90}ms\">")
+        out.push_str(service_icon_html(s.a))
+        out.push_str("<span class=\"consulting-card-number\">0${si + 1}</span>")
+        out.push_str("<h3>")
+        out.push_str(esc(s.b))
+        out.push_str("</h3>")
+        out.push_str("<p>")
+        out.push_str(esc(s.c))
+        out.push_str("</p>")
+        out.push_str("</article>")
+        si = si + 1
+    }
+    out.push_str("</div>")
+    out.push_str("</section>")
+
+    // ---- Proceso (02) ----
+    out.push_str("<section class=\"container section-shell consulting-process-section\">")
+    out.push_str("<div class=\"section-heading-row reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker numbered-kicker\"><span>02</span>")
+    out.push_str(esc(c.process_kicker))
+    out.push_str("</p>")
+    out.push_str("<h2 class=\"section-title\">")
+    out.push_str(esc(c.process_title))
+    out.push_str("</h2>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("<ol class=\"consulting-steps\">")
+    let ti: u64 = 0
+    while ti < c.steps.len() {
+        let step = c.steps[ti]
+        out.push_str("<li class=\"reveal\" style=\"--delay: ${ti * 100}ms\">")
+        out.push_str("<span>")
+        out.push_str(esc(step.a))
+        out.push_str("</span>")
+        out.push_str("<div><h3>")
+        out.push_str(esc(step.b))
+        out.push_str("</h3><p>")
+        out.push_str(esc(step.c))
+        out.push_str("</p></div>")
+        out.push_str("</li>")
+        ti = ti + 1
+    }
+    out.push_str("</ol>")
+    out.push_str("</section>")
+
+    // ---- Audiencia (03) ----
+    out.push_str("<section class=\"container section-shell\">")
+    out.push_str("<article class=\"consulting-audience-card reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker numbered-kicker\"><span>03</span>")
+    out.push_str(esc(c.audience_kicker))
+    out.push_str("</p>")
+    out.push_str("<h2 class=\"section-title\">")
+    out.push_str(esc(c.audience_title))
+    out.push_str("</h2>")
+    out.push_str("</div>")
+    out.push_str("<ul>")
+    let ai: u64 = 0
+    while ai < c.audience.len() {
+        out.push_str("<li>")
+        out.push_str(esc(c.audience[ai]))
+        out.push_str("</li>")
+        ai = ai + 1
+    }
+    out.push_str("</ul>")
+    out.push_str("</article>")
+    out.push_str("</section>")
+
+    // ---- CTA ----
+    out.push_str("<section class=\"container section-shell consulting-cta-section\">")
+    out.push_str("<article class=\"consulting-cta card reveal\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker\">")
+    out.push_str(esc(c.cta_kicker))
+    out.push_str("</p>")
+    out.push_str("<h2 class=\"section-title\">")
+    out.push_str(esc(c.cta_title))
+    out.push_str("</h2>")
+    out.push_str("<p class=\"section-copy\">")
+    out.push_str(esc(c.cta_copy))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("<div class=\"hero-actions\">")
+    match p.contact.whatsapp {
+        .Some(w) => {
+            out.push_str("<a class=\"button-primary\" href=\"https://wa.me/")
+            out.push_str(att(digits_only(w)))
+            out.push_str("\" target=\"_blank\" rel=\"noreferrer\">")
+            out.push_str(esc(c.whatsapp_action))
+            out.push_str("</a>")
+        }
+        .None => {}
+    }
+    match p.contact.telegram {
+        .Some(tg) => {
+            out.push_str("<a class=\"button-secondary\" href=\"https://t.me/")
+            out.push_str(att(tg))
+            out.push_str("\" target=\"_blank\" rel=\"noreferrer\">")
+            out.push_str(esc(c.telegram_action))
+            out.push_str("</a>")
+        }
+        .None => {}
+    }
+    out.push_str("<a class=\"button-secondary\" href=\"")
+    out.push_str(mailto)
+    out.push_str("\">")
+    out.push_str(esc(c.email_action))
+    out.push_str("</a>")
+    out.push_str("<a class=\"button-secondary\" href=\"")
+    out.push_str(att(locale_url("/", locale)))
+    out.push_str("\">")
+    out.push_str(esc(c.profile_action))
+    out.push_str("</a>")
+    out.push_str("</div>")
+    out.push_str("</article>")
+    out.push_str("</section>")
+    out.push_str("</main>")
+
+    let content = out.finish()
+    html_document(
+        locale,
+        PageMeta {
+            title: "Consultoría informática para pequeños negocios | Guillermo Montenegro",
+            description: "Consultoría informática práctica para pequeños negocios: reutilización de hardware, software a medida, seguridad, automatización e IA.",
+            og_title: DEFAULT_TITLE,
+            og_description: DEFAULT_OG_DESCRIPTION,
+            og_type: "website",
+        },
+        content,
+        "",
+    )
+}
+
+// ---------------------------------------------------------------------------
+// 404
+// ---------------------------------------------------------------------------
+
+pub fn render_not_found(locale: Locale) -> str {
+    let header = site_header(locale, locale_url("/", locale))
+    let out = std.text.Builder.new()
+    out.push_str("<main class=\"page-shell articles-shell\">")
+    out.push_str(header)
+    out.push_str("<section class=\"container page-intro reveal\">")
+    out.push_str("<a href=\"")
+    out.push_str(att(locale_url("/", locale)))
+    out.push_str("\" class=\"back-link\">")
+    out.push_str(esc(dictionary(locale).articles.backToProfile))
+    out.push_str("</a>")
+    out.push_str("<div class=\"page-intro-grid\">")
+    out.push_str("<div>")
+    out.push_str("<p class=\"section-kicker\">Error 404</p>")
+    out.push_str("<h1 class=\"page-title\">")
+    out.push_str(esc(t_sel("Página no encontrada", "Page not found", locale)))
+    out.push_str("</h1>")
+    out.push_str("<p class=\"page-copy\">")
+    out.push_str(esc(t_sel(
+        "La página que buscás no existe o cambió de lugar.",
+        "The page you are looking for does not exist or has moved.",
+        locale,
+    )))
+    out.push_str("</p>")
+    out.push_str("</div>")
+    out.push_str("</div>")
+    out.push_str("</section>")
+    out.push_str("</main>")
+    let content = out.finish()
+    html_document(
+        locale,
+        PageMeta {
+            title: std.text.concat(t_sel("Página no encontrada", "Page not found", locale), " | Guillermo Montenegro"),
+            description: t_sel(
+                "La página que buscás no existe o cambió de lugar.",
+                "The page you are looking for does not exist or has moved.",
+                locale,
+            ),
+            og_title: DEFAULT_TITLE,
+            og_description: DEFAULT_OG_DESCRIPTION,
+            og_type: "website",
+        },
+        content,
+        "",
+    )
+}
+
+// ---------------------------------------------------------------------------
+// sitemap.xml y robots.txt (app/sitemap.ts + app/robots.ts)
+// ---------------------------------------------------------------------------
+
+fn sitemap_url_entry(loc: str, freq: str, priority: str) -> str {
+    std.text.concat(
+        std.text.concat("<url><loc>", loc),
+        std.text.concat("</loc><changefreq>", std.text.concat(freq, std.text.concat("</changefreq><priority>", std.text.concat(priority, "</priority></url>\n")))),
+    )
+}
+
+pub fn render_sitemap() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let slugs = article_slugs()?
+    let out = std.text.Builder.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    out.push_str("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
+    out.push_str(sitemap_url_entry(SITE_BASE, "weekly", "1.0"))
+    out.push_str(sitemap_url_entry(std.text.concat(SITE_BASE, "/articulos"), "weekly", "0.8"))
+    out.push_str(sitemap_url_entry(std.text.concat(SITE_BASE, "/consultoria"), "monthly", "0.9"))
+    let i: u64 = 0
+    while i < slugs.len() {
+        out.push_str(sitemap_url_entry(std.text.concat(std.text.concat(SITE_BASE, "/articulos/"), slugs[i]), "monthly", "0.7"))
+        i = i + 1
+    }
+    out.push_str("</urlset>\n")
+    out.finish()
+}
+
+pub fn render_robots() -> str {
+    std.text.concat("User-agent: *\nAllow: /\n\nSitemap: ", std.text.concat(SITE_BASE, "/sitemap.xml\n"))
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+test "header enlaza la navegación" {
+    let es = site_header(.Es, "/")
+    assert es.contains("editorial-brand")
+    assert es.contains("main-navigation")
+    assert es.contains("href=\"/articulos\"")
+    assert es.contains("href=\"/consultoria\"")
+    assert es.contains("theme-toggle")
+    assert es.contains("language-toggle")
+    assert es.contains("Menú de navegación")
+    let en = site_header(.En, "/en/articulos")
+    assert en.contains("href=\"/en/articulos\"")
+    assert en.contains("Navigation menu")
+    // Desde una página EN el toggle apunta al espejo ES.
+    assert en.contains("href=\"/articulos\"")
+}
+
+test "documento escapa título y descripción" {
+    let doc = html_document(
+        .Es,
+        PageMeta {
+            title: "Art<ículo> & \"x\"",
+            description: "desc \"y\"",
+            og_title: "og",
+            og_description: "og desc",
+            og_type: "website",
+        },
+        "<main></main>",
+        "",
+    )
+    assert doc.contains("Art&lt;ículo&gt; &amp; &quot;x&quot;")
+    assert doc.contains("content=\"desc &quot;y&quot;\"")
+    assert doc.contains("<html lang=\"es\">")
+    assert doc.contains("theme-preference")
+    assert doc.contains("id=\"wasm-bg\"")
+}
+
+test "results summary embebido en plantilla" {
+    // La biblioteca renderiza las plantillas con {n}; chequeo directo del
+    // helper del diccionario.
+    assert results_summary(.Es, 1) == "1 articulo visible"
+    assert results_summary(.En, 7) == "7 visible articles"
+}
+
+test "home ES e EN" {
+    provide { std.sys.SystemFs } {
+        let es = render_home(.Es)?
+        assert es.contains("Guillermo<br />Montenegro")
+        assert es.contains("Ingeniero de software")
+        assert es.contains("AIDZero")
+        assert es.contains("expertise-explorer")
+        assert es.contains("folio-note")
+        assert es.contains("aria-pressed=\"true\"")
+        // Las 4 pestañas llevan su número 01..04.
+        assert es.contains("<span>01</span>")
+        assert es.contains("<span>04</span>")
+        // CV del locale correcto.
+        assert es.contains("/assets/guillermo-montenegro-cv-es.pdf")
+        assert es.contains("<html lang=\"es\">")
+
+        let en = render_home(.En)?
+        assert en.contains("Software engineer")
+        assert en.contains("/assets/guillermo-montenegro-cv-en.pdf")
+        assert en.contains("<html lang=\"en\">")
+    }
+}
+
+test "biblioteca ES y EN" {
+    provide { std.sys.SystemFs } {
+        let es = render_articles(.Es)?
+        assert es.contains("Biblioteca de articulos")
+        assert es.contains("article-explorer")
+        assert es.contains("search-input")
+        // Una tarjeta por artículo (7), con data-search y delay escalonado.
+        assert es.contains("data-search=")
+        assert es.contains("--delay: 0ms")
+        assert es.contains("--delay: 480ms")
+        assert es.contains("7 articulos visibles")
+        assert es.contains("<html lang=\"es\">")
+
+        let en = render_articles(.En)?
+        assert en.contains("7 visible articles")
+        assert en.contains("<html lang=\"en\">")
+    }
+}
+
+test "detalle de articulo" {
+    provide { std.sys.SystemFs } {
+        match render_article_detail(.Es, "tool-calling")? {
+            .Some(doc) => {
+                assert doc.contains("article-content")
+                assert doc.contains("related-grid")
+                // "Seguir leyendo": 3 mini tarjetas (7 - 1 actual).
+                assert doc.contains("article-mini-card")
+                assert doc.contains("Escrito por")
+                assert doc.contains("<html lang=\"es\">")
+            }
+            .None => assert false
+        }
+        match render_article_detail(.En, "SROW")? {
+            .Some(doc) => assert doc.contains("<html lang=\"en\">")
+            .None => assert false
+        }
+        // Slug inexistente: None (el generador responde 404).
+        match render_article_detail(.Es, "no-existe")? {
+            .Some(_) => assert false
+            .None => {}
+        }
+    }
+}
+
+test "consultoria ES y EN" {
+    provide { std.sys.SystemFs } {
+        let es = render_consulting(.Es)?
+        assert es.contains("Mejorá tu operación sin empezar de cero.")
+        assert es.contains("consulting-service-card")
+        // El asunto del mailto va codificado y en español (fiel al original).
+        assert es.contains("mailto:guillermo.j.montenegro@gmail.com?subject=Consulta%20sobre%20consultor%C3%ADa%20inform%C3%A1tica")
+        assert es.contains("<span class=\"consulting-card-number\">01</span>")
+        assert es.contains("--delay: 0ms")
+        assert es.contains("--delay: 300ms")
+
+        let en = render_consulting(.En)?
+        assert en.contains("Improve your operations without starting from scratch.")
+        assert en.contains("<html lang=\"en\">")
+    }
+}
+
+test "404, sitemap y robots" {
+    let nf = render_not_found(.Es)
+    assert nf.contains("Página no encontrada")
+    assert nf.contains("Error 404")
+
+    provide { std.sys.SystemFs } {
+        let sm = render_sitemap()?
+        // Solo URLs ES: raíz, /articulos, /consultoria y 7 artículos.
+        assert sm.contains("<loc>https://guillermojmontenegro.dev</loc>")
+        assert sm.contains("<loc>https://guillermojmontenegro.dev/articulos/SROW</loc>")
+        assert sm.contains("<changefreq>weekly</changefreq><priority>1.0</priority>")
+        assert sm.contains("<changefreq>monthly</changefreq><priority>0.7</priority>")
+        assert !sm.contains("/en/")
+    }
+
+    let rb = render_robots()
+    assert rb.contains("User-agent: *")
+    assert rb.contains("Sitemap: https://guillermojmontenegro.dev/sitemap.xml")
+}

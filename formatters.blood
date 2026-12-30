@@ -1,0 +1,112 @@
+namespace pagina_curriculum
+
+// Formateo de fechas de artículos. Transcripción de `lib/formatters.ts`:
+// el original usa `Intl.DateTimeFormat("es-AR" | "en-US", { day: "numeric",
+// month: "long", year: "numeric", timeZone: "UTC" })` sobre
+// `new Date("<date>T00:00:00Z")`; si la fecha es inválida devuelve el valor
+// original. Acá las tablas de meses reemplazan a ICU.
+
+const MONTHS_ES: [str; 12] = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+]
+
+const MONTHS_EN: [str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+fn is_digit(c: u32) -> bool {
+    c >= '0' && c <= '9'
+}
+
+fn digit_at(s: str, i: u64) -> bool {
+    if i >= s.len() {
+        return false
+    }
+    let u = s.byte(i).to_u32()
+    is_digit(u)
+}
+
+/// Parsea `YYYY-MM-DD` a `(year, month, day)`. Devuelve `.None` si el valor no
+/// es un fecha válida (equivale al `NaN` check del original).
+pub fn parse_iso_date(date: str) -> Option<(u64, u64, u64)> {
+    if date.len() != 10 {
+        return .None
+    }
+    if !digit_at(date, 0) || !digit_at(date, 1) || !digit_at(date, 2) || !digit_at(date, 3) {
+        return .None
+    }
+    if date[4..5] != "-" || date[7..8] != "-" {
+        return .None
+    }
+    if !digit_at(date, 5) || !digit_at(date, 6) || !digit_at(date, 8) || !digit_at(date, 9) {
+        return .None
+    }
+
+    let year = std.text.parse_u64(date[0..4]) ?? 0
+    let month = std.text.parse_u64(date[5..7]) ?? 0
+    let day = std.text.parse_u64(date[8..10]) ?? 0
+
+    if month < 1 || month > 12 || day < 1 || day > 31 {
+        return .None
+    }
+    .Some((year, month, day))
+}
+
+/// Equivalente a `formatArticleDate(date, locale)`.
+/// ES (es-AR): `"29 de septiembre de 2025"`. EN (en-US): `"September 29, 2025"`.
+/// Fecha inválida: se devuelve el valor original, como en el original.
+pub fn format_article_date(date: str, locale: Locale) -> str {
+    if parse_iso_date(date) is .None {
+        return date.clone()
+    }
+    if parse_iso_date(date) is .Some((year, month, day)) {
+        if locale is .Es {
+            "${day} de ${MONTHS_ES[month - 1].clone()} de ${year}"
+        } else {
+            "${MONTHS_EN[month - 1].clone()} ${day}, ${year}"
+        }
+    } else {
+        date.clone()
+    }
+}
+
+test "fecha es-ar" {
+    assert format_article_date("2025-09-29", .Es) == "29 de septiembre de 2025"
+    assert format_article_date("2026-04-08", .Es) == "8 de abril de 2026"
+    assert format_article_date("2025-12-24", .Es) == "24 de diciembre de 2025"
+    assert format_article_date("2025-08-27", .Es) == "27 de agosto de 2025"
+}
+
+test "fecha en-us" {
+    assert format_article_date("2025-09-29", .En) == "September 29, 2025"
+    assert format_article_date("2026-04-08", .En) == "April 8, 2026"
+    assert format_article_date("2025-12-24", .En) == "December 24, 2025"
+}
+
+test "fecha invalida se devuelve cruda" {
+    assert format_article_date("", .Es) == ""
+    assert format_article_date("no-date", .En) == "no-date"
+    assert format_article_date("2025-13-01", .Es) == "2025-13-01"
+}

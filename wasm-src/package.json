@@ -1,0 +1,8 @@
+{
+  "name": "pagina-curriculum-wasm-src",
+  "private": true,
+  "description": "Fuentes del simulador de líquidos WASM (fondo de la página). Build: scripts/build-wasm.sh",
+  "devDependencies": {
+    "assemblyscript": "^0.28.0"
+  }
+}

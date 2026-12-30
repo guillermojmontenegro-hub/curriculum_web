@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sketching the New Coding Paradigm from the Roots | Guillermo Montenegro</title>
+<meta name="description" content="A brief sketch of the basic rules for development in the world of AI agents" />
+<meta property="og:title" content="Sketching the New Coding Paradigm from the Roots" />
+<meta property="og:description" content="A brief sketch of the basic rules for development in the world of AI agents" />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Menú de navegación" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Principal"><a href="/#proyectos">Proyectos</a><a href="/#skills">Tecnologías</a><a href="/#experiencia">Experiencia</a><a href="/articulos">Artículos</a><a href="/consultoria">Consultoría</a><a href="/#contacto">Contacto</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Cambiar a modo oscuro" data-light-label="Cambiar a modo claro" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/en/articulos/new-paradigm-sketch" class="language-toggle" aria-label="Cambiar a English" title="Cambiar a English"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>EN</a></div></div></div></header><section class="container page-intro reveal"><a href="/articulos" class="back-link">← Volver a articulos</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Articulo técnico propio</p><h1 class="page-title">Sketching the New Coding Paradigm from the Roots</h1><p class="page-copy">A brief sketch of the basic rules for development in the world of AI agents</p><div class="meta-row spacious-meta"><span>27 de agosto de 2025</span><span>Escrito por Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/new-paradigm-sketch/preview.webp" alt="Preview de Sketching the New Coding Paradigm from the Roots" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><h1>Sketching the New Coding Paradigm from the Roots</h1>
+<h2>Humans and Code</h2>
+<p>Programming languages, frameworks, best practices, and all kinds of coding rules are essentially attempts to bring humans closer to the goal of making computers do something—through abstractions.</p>
+<p>The challenge we face now is the emergence of AI agents, which have different capabilities and limitations compared to human developers. Trying to force old tools into this new entity prevents us from reaching its full potential. It’s like trying to use a manual wrench on an automated tool: instead, we need to design new keys for new machines.</p>
+<p>Below, I’ll describe the differences between human and agent contraints, and then sketch out what this “new code” might look like.<br />
+It may feel controversial because it challenges some sacred rules of software design. But the goal isn’t to carve new guidelines in stone, but to try to imagine what shape they might take in the age of AI Agents.</p>
+<hr />
+<h2>Human vs. Machine</h2>
+<h3>Explicit vs. Implicit</h3>
+<p>Humans prefer implicit communication. In daily life, we rely on shared context to avoid repeating information.<br />
+If I say, “the button doesn’t work,” most of you will imagine a piece of software with a button that doesn’t respond. In a fabric store, that same phrase might mean a shirt that won’t close. In a hardware shop, it might mean a broken switch.</p>
+<p>The evolution of programming languages has moved up the ladder of abstraction, reducing explicit detail in favor of widely understood implicit ideas. This sacrifices some power but improves readability.</p>
+<p>The problem with agents is that they don’t always share our context. Their “alignment” comes from statistically relevant training data, not from human assumptions. To create a language for them, we must explicitly state every concept that we usually leave implicit.</p>
+<p>Example:</p>
+<pre><code class="language-JS">/*
+Sorting a list of numbers should return the numbers in order,
+but instead it sorts them as characters.
+If the model's training data didn’t include examples of the implicit behavior,
+but did contain many examples of how to sort numbers,
+the model will incorrectly assume how it should work.
+*/
+const nums = [1, 2, 10, 20];
+console.log(nums.sort());        // -&gt; [1, 10, 2, 20]
+console.log(nums.sort((a,b)=&gt;a-b)); // -&gt; [1, 2, 10, 20]
+</code></pre>
+<h3>Limited Context vs. Diffuse Context</h3>
+<p>Humans can freely explore memory, drawing on vast experiences and building a “diffuse context” that shifts as we reach new conclusions. This flexibility lets us evolve ideas dynamically.</p>
+<p>LLMs with tools can mimic this to a degree, but they remain limited by context windows and a loss of quality as prompts grow larger.</p>
+<p>Agents, however, can divide tasks, gather information from multiple sources, and consolidate results through an orchestrator. Yet, context limits still apply both to each task and to the orchestrator itself—plus the approach is much more costly in computational and financial terms.</p>
+<p>This is why <strong>design sprawl</strong> across hundreds of files is harder for agents to reason about—they need to chase context just as humans do, but with stricter limits.</p>
+<hr />
+<h2>Sketch of the New Code</h2>
+<h3>DRY Humans vs WET Machines</h3>
+<p>For agent-friendly code, <strong>explicitness is essential</strong>. That means using lower-level abstractions and minimizing reliance on closed libraries. Instead of importing entire frameworks, it’s often better to implement specific functionalities directly within the project.</p>
+<p>For humans, <strong>DRY (don’t repeat yourself)</strong> is best practice. For agents, <strong>WET (write everything twice)</strong> can actually reduce error—since repetition keeps the relevant context local.</p>
+<p>This way, the agent has an explicit definition of how each part works, along with its scope and limitations—reducing the need for searches in abstract documentation. In this sense, <strong>the code becomes the documentation</strong>.</p>
+<h3>Some spaghetti is acceptable—if it’s short</h3>
+<p>Architectures with multiple layers (like MVVM) are painful for agents to navigate, since they require constant cross-file jumping. Keeping the core logic of a functionality in a single file makes it easier for agents to understand, modify, and extend.</p>
+<p>Keeping related logic together, even if not perfectly abstracted, can be friendlier for agents than perfectly separated layers.</p>
+<p>That said, a 10,000-line spaghetti file is unmanageable due to context constraints. <strong>Balance is key.</strong></p>
+<h3>Apps as collections of monolithic micro-functionalities</h3>
+<p>Applications must be designed from the bottom up:</p>
+<ul>
+<li>Start with each functionality in one or a few files.</li>
+<li>Then combine them as needed.</li>
+<li>Design the tools, then fill the toolbox.</li>
+</ul>
+<p>--</p>
+<p>This brings two major benefits:</p>
+<ul>
+<li>It maximizes the agent’s ability to generate and interact with code under the principles above.</li>
+<li>It makes these functionalities easier to transform into MCP server tools (or similar), allowing not only humans but also agents to use them.</li>
+</ul>
+<pre><code>Example: Ingest document functionality
+ - `file_parser.py` – File parsing (PDF/HTML/Docx)
+ - `text_segmenter.py` – Text cleanup &amp; segmentation
+ - `embedder.py` – Embedding &amp; index write
+ - `metadata_extractor.py` – Metadata extraction (title, authors, dates)
+ - `audit_logger.py` – Audit log &amp; error capture
+ - `ingest_document.py` – Orchestrates all above in a single entry point
+</code></pre>
+<hr />
+<h2>Conclusion</h2>
+<ul>
+<li>
+<p>Given the clear trend toward digital assistants (already embedded in apps, browsers, and even operating systems), ensuring that applications are <strong>usable by agents</strong> will soon be a <em>sine qua non</em> condition.</p>
+</li>
+<li>
+<p>In the new paradigm, the question &quot;Will another developer understand this?&quot; expands to &quot;Will another developer with AI understand this?&quot;. The answer could push us toward more explicit, localized, and modular code than we've written before.</p>
+</li>
+</ul>
+<p>As developers, we always saw a tree whose trunk was the developer and the programming languages. Over time, thousands of branches—abstractions—expanded so far that they are now very distant from the original trunk.
+Now we find ourselves with another tree, a new one, whose trunk is developer+AI and natural language + code.
+There is the temptation to look for the old tree’s branches in the new one and think they can be transplanted just like that—an inertia that comes with changes.
+The problem is that the new tree will have its own branches, and maybe it’s time to stop looking at what was and start seeing what will grow.
+This is a sketch of the possible new tree, but it will surely change as we discover—or create—those new branches.</p>
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Seguir leyendo</p><h2 class="section-title">Mas articulos escritos por Guillermo J. Montenegro</h2></div><p class="section-copy">Una seleccion para seguir recorriendo la misma linea de investigacion y experiencia.</p></div><div class="related-grid"><a href="/articulos/pasado-presente-y-futuro-llms" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview-thumb.webp" alt="Preview de Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>8 de abril de 2026</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Pasado, presente y futuro -&gt; LLMs</h3><p class="article-entry-description">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p></div></a><a href="/articulos/model-as-function" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/model-as-function/preview-thumb.webp" alt="Preview de No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>24 de diciembre de 2025</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h3><p class="article-entry-description">Understanding neural networks as function approximators and their inherent limits.</p></div></a><a href="/articulos/tool-calling" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/tool-calling/preview-thumb.webp" alt="Preview de Tools for LLMs step by step" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>29 de septiembre de 2025</span><span>Por Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Tools for LLMs step by step</h3><p class="article-entry-description">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

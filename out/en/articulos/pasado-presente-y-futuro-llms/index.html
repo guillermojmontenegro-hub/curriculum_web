@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pasado, presente y futuro -&gt; LLMs | Guillermo Montenegro</title>
+<meta name="description" content="Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B." />
+<meta property="og:title" content="Pasado, presente y futuro -&gt; LLMs" />
+<meta property="og:description" content="Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B." />
+<meta property="og:type" content="article" />
+<link rel="stylesheet" href="/css/globals.css" />
+<link rel="stylesheet" href="/css/portfolio.css" />
+<link rel="stylesheet" href="/css/motion.css" />
+<link rel="stylesheet" href="/css/wasm-bg.css" />
+</head>
+<body>
+<script>
+(() => {
+  const storageKey = "theme-preference";
+  const root = document.documentElement;
+  let storedTheme;
+  try { storedTheme = window.localStorage.getItem(storageKey); } catch {}
+  const theme =
+    storedTheme === "light" || storedTheme === "dark" ? storedTheme : "light";
+
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+})();</script>
+<canvas id="wasm-bg" aria-hidden="true"></canvas>
+<main class="page-shell article-detail-shell"><header class="editorial-header"><div class="editorial-nav"><a href="/en/" class="editorial-brand" aria-label="Guillermo Montenegro"><span class="monogram">gm<span>.</span></span></a><button class="menu-trigger" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="main-navigation">☰</button><div id="main-navigation" class="editorial-links"><nav aria-label="Main"><a href="/en/#proyectos">Projects</a><a href="/en/#skills">Skills</a><a href="/en/#experiencia">Experience</a><a href="/en/articulos">Articles</a><a href="/en/consultoria">Consulting</a><a href="/en/#contacto">Contact</a></nav><div class="editorial-controls"><button type="button" class="theme-toggle" data-dark-label="Switch to dark mode" data-light-label="Switch to light mode" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-toggle-icon is-light" aria-hidden="true"></span></button><a href="/articulos/pasado-presente-y-futuro-llms" class="language-toggle" aria-label="Switch to Español" title="Switch to Español"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4" ry="10" /><path d="M2 12h20" /></svg>ES</a></div></div></div></header><section class="container page-intro reveal"><a href="/en/articulos" class="back-link">← Back to articles</a><div class="article-hero-grid"><div class="article-hero-copy"><p class="section-kicker">Original technical article</p><h1 class="page-title">Pasado, presente y futuro -&gt; LLMs</h1><p class="page-copy">Una forma práctica de mirar la evolución de los LLMs open weight: desde LLaMA 1 hasta Qwen3, GLM-4.7 y Gemma 3 27B.</p><div class="meta-row spacious-meta"><span>April 8, 2026</span><span>Written by Guillermo J. Montenegro</span></div></div><div class="article-cover-card card"><img src="/assets/articles/pasado-presente-y-futuro-llms/preview.png" alt="Preview of Pasado, presente y futuro -&gt; LLMs" class="cover-image" /></div></div></section><section class="container article-reading-main"><article class="article-paper card reveal"><div class="article-content"><h1>Pasado, presente y futuro -&gt; LLMs</h1>
+<h2>Introducción</h2>
+<p>El problema de analizar la evolución en la calidad de los LLMs (Large Language Models) mirando solo a los modelos state-of-the-art es que hay muchas variables ocultas. En la mayoría de los casos desconocemos el tamaño del modelo (parámetros), la arquitectura, el hardware en el que corren y las optimizaciones que implementaron. Y aún en los casos donde las conocemos, no podemos replicarlas o compararlas.</p>
+<p>Por suerte tenemos modelos open weight y open source que fueron evolucionando siguiendo de cerca a los modelos state-of-the-art, pero en este caso tenemos control total de las pruebas: podemos ejecutarlos en el mismo hardware y jugar con los metaparámetros, los mensajes de sistema y la estructura de contexto, por lo que podemos &quot;medir&quot; la calidad de las respuestas.
+Obviamente es una medición subjetiva, pero cuando se prueban muchos y se ve el paso del tiempo, el cambio es obvio.</p>
+<h2>Vamos a hacer un recorrido desde el inicio, pasando por algunos modelos que marcaron hitos, ver los avances, los límites que todavía no se pueden superar e imaginar hacia dónde va esto.</h2>
+<h2>Primeros pasos: cuando los modelos no hacían nada útil, pero eran juguetes divertidos (aprox. 2023)</h2>
+<p>El primer gran punto de inflexión fue <strong>LLaMA 1</strong>, publicado por Meta en febrero de 2023.</p>
+<h3>Qué ofrecía LLaMA 1 (Vicuña y otros fine-tunes)</h3>
+<ul>
+<li>Familia de tamaños: <strong>7B, 13B, 33B y 65B</strong>.</li>
+<li>Ventana de contexto típica: <strong>2048 tokens</strong>.</li>
+</ul>
+<p>Visto desde hoy, el contexto de 2048 tokens era extremadamente corto.
+No alcanzaba para conversaciones largas, ni para flujos de trabajo complejos, ni mucho menos para agentes que necesitaban cargar instrucciones largas, herramientas, historial y documentos.</p>
+<p>La única forma de usarlos en esa época era a través de código en Python con Hugging Face Transformers. En una PC de escritorio con GPU no generaban más que unos pocos tokens por segundo, incluso en el modelo más chico (7B).</p>
+<p>En ese período, la vara también era distinta. No esperábamos que el modelo planificara una sesión de trabajo de varios pasos o que respetara un esquema complejo de tool-calling. Muchas veces alcanzaba con que:</p>
+<ul>
+<li>no alucinara demasiado,</li>
+<li>escribiera texto coherente,</li>
+<li>siguiera instrucciones simples,</li>
+<li>y no se rompiera en tareas estructuradas muy básicas.</li>
+</ul>
+<h3>Tests de aquella época</h3>
+<p>Una buena forma de recordar el pasado es mirar los tests caseros que hacíamos entonces para comparar qué modelo, o qué fine-tune, era mejor que otro.
+No eran pruebas sofisticadas. Eran cosas simples, precisamente porque muchos modelos fallaban ahí.</p>
+<p>Ejemplo típico:</p>
+<pre><code class="language-text">Prompt:
+Devuelve un JSON válido con dos campos:
+{
+  &quot;name&quot;: string,
+  &quot;age&quot;: number
+}
+Usa como ejemplo name=&quot;Ana&quot; y age=30.
+No agregues texto extra.
+</code></pre>
+<p>La tasa de errores en estos modelos era alta hasta en ejemplos simples. Recuerdo tratar de usar OpenInterpreter con modelos como estos y nunca vi que pudiera realizar una llamada correcta a una herramienta.
+Hoy ese test parece trivial, pero para esos modelos era un dolor de cabeza.</p>
+<hr />
+<h2>Llama 2: Quantización, contextos más largos, primeras respuestas estructuradas &quot;casi&quot; consistentes (aprox. 2023-2024)</h2>
+<p>Si hay una tecnología que empujó la adopción real de los open models, esa fue la <strong>quantización</strong>.</p>
+<p>El primer formato de quantización popular fue GGML, pero en un principio este formato requería que el modelo entrara entero en la memoria de la GPU, lo que era una limitación para la mayoría de las configuraciones. No fue hasta que apareció el formato GGUF en <code>llama.cpp</code> que la quantización pudo ser usada por todos, porque este formato permitía dividir las tareas entre GPU y CPU.</p>
+<p>La idea general es conocida: representar los pesos en menos bits para reducir:</p>
+<ul>
+<li>uso de VRAM,</li>
+<li>ancho de banda de memoria,</li>
+<li>y a veces también latencia.</li>
+</ul>
+<p>Pero el impacto histórico de la quantización fue más profundo que un simple ahorro de memoria.</p>
+<h3>Qué cambió con la quantización</h3>
+<ol>
+<li><strong>Hizo posible probar modelos grandes en hardware común.</strong></li>
+<li><strong>Volvió razonable comparar calidad contra costo.</strong></li>
+<li><strong>Mostró que muchos modelos toleraban bien pérdidas moderadas de precisión.</strong></li>
+<li><strong>Convirtió la inferencia local en una práctica real y no solo experimental.</strong></li>
+</ol>
+<p>El mismo hardware que solo podía generar con un modelo de 7B parámetros de pronto era capaz de usar modelos de 13B o hasta de 30B cuantizados en 4 bits a una tasa de tokens por segundo similar a la del modelo 7B sin cuantizar.</p>
+<p>Los modelos fueron avanzando también y teníamos Llama 2, que ya contaba con 4096 tokens de contexto, lo que permitía algunas tareas un poco más complejas. Era posible usarlos para traducciones, correcciones o reescrituras de textos cortos.</p>
+<h2>El salto de Llama 1 7B a Llama 2 13B-33B en el mismo hardware, gracias a la quantización, fue un salto de calidad con una velocidad de generación similar en algunas configuraciones.
+Los tests de esta época ya incluían acertijos o pruebas de inteligencia espacial. Uno común era:
+&quot;Una persona pone una pelotita en una taza, pone la taza boca abajo sobre una mesa, toma la taza y la pone en el microondas. ¿Dónde quedó la pelotita?&quot;
+Estos modelos podían formatear un JSON simple, pero casi ninguno daba con la respuesta de que la pelotita quedaba en la mesa.</h2>
+<h2>Mixtral: MoE y un poco más de contexto (aprox. 2024)</h2>
+<p>Otro gran salto fue <strong>MoE: Mixture of Experts</strong>.</p>
+<p>Durante bastante tiempo, la intuición dominante era simple: más parámetros totales implicaban más costo y más lentitud.
+MoE rompió esa lectura lineal dividiendo el modelo en un grupo de &quot;expertos&quot;. Durante la inferencia, en lugar de pasar por todos los parámetros, pasa por un subgrupo de estos expertos, con lo que tiene la capacidad de aprender como un modelo más grande, pero con la velocidad de inferencia de uno más pequeño.</p>
+<p>Si bien la idea de MoE no era nueva, fue Mixtral el primer modelo popular en usarla. Mixtral era 8x7B, lo que significaba que tenía 8 expertos de 7B cada uno. En total tenía 47B de parámetros, pero solo 13B activos en cada generación, lo que permitió tener un modelo más grande, pero con la velocidad de un 13B.</p>
+<p>Mixtral tenía un contexto de 32K tokens y un sistema de sliding window attention. Este mecanismo es una optimización sobre la atención original que impacta positivamente en la velocidad, pero negativamente en la calidad. A medida que avanzaba en el contexto se olvidaba de más detalles.</p>
+<p>Mixtral fue el primero del que recuerdo que podía escribir funciones simples en Python o JS de forma consistente.</p>
+<p>Los tests de esta época eran pedirle que generara pequeños bloques de código o que ejecutara herramientas. Estaban lejos de ser perfectos, pero ya eran capaces de resolver estas tareas.</p>
+<hr />
+<h2>Qwen, GLM, Gemma, Nemotron, GPT-OSS y compañía (aprox. 2025-2026)</h2>
+<p>Ya vimos suficiente del pasado; es momento de llegar a la actualidad.</p>
+<p>En el presente de los open weight models ya no se entiende bien con la foto mental de “un 7B denso que responde texto”.<br />
+La conversación actual se parece más a esto:</p>
+<ul>
+<li>modelos híbridos o MoE,</li>
+<li>contextos de hasta 256K tokens,</li>
+<li>mejor tool-calling,</li>
+<li>más control estructural,</li>
+<li>mejor calidad por parámetro activo,</li>
+<li>y cuantizaciones oficiales o muy maduras.</li>
+</ul>
+<p>Algunos de estos modelos tienen una velocidad de generación, en el mismo hardware, varias veces superior a lo que se lograba con LLaMA 1. El tamaño de contexto creció 100X, pero gracias a otras optimizaciones, como la quantización de la KV cache, requieren menos memoria que Llama 2 70B y los resultados están al nivel de algunos modelos state-of-the-art.
+Estos modelos cumplen con toda funcionalidad básica, por lo que los tests ya no tienen mucho sentido, pero tienen un talón de Aquiles: las optimizaciones en los mecanismos de atención hacen que el contexto solo sea útil hasta un determinado límite, que suele ser bajo con respecto a Claude Opus 4.6 o similares. Pasado eso empiezan a mostrar problemas de memoria y olvidan detalles del contexto.
+El peor en este área es GPT-OSS, donde el de 120B (increíblemente grande comparado con los primeros) apenas funciona en arneses como OpenCode o Claude Code, mostrando problemas cerca de los 20K tokens. Los mejores por ahora en esta área son GLM 4.7 Flash y Qwen 3.5 35B A3B, que pueden realizar tareas de agentes sin problemas hasta los 64K tokens.</p>
+<p>La mejor forma de testearlos es dentro de arneses usando Tools, Skills, MCP, agentes y subagentes.
+Si las tareas no son muy largas, son perfectamente útiles. De hecho uso OpenCode con GLM 4.7 Flash para hacer el mantenimiento de un home lab y cumple con las tareas sin problemas.
+Una consideración importante es no agregar herramientas que no se van a usar, o bien usar un gateway de tools y MCP, y optimizar los skills para que sean lo más cortos posibles.</p>
+<h3>Cuadro comparativo</h3>
+<table>
+<thead>
+<tr>
+<th>Modelo</th>
+<th>Etapa aproximada</th>
+<th>Tipo</th>
+<th>Parámetros totales</th>
+<th>Parámetros activos</th>
+<th>Contexto oficial</th>
+<th>Contexto práctico para agentes</th>
+<th>Rasgo fuerte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>LLaMA 1 7B</strong></td>
+<td>2023</td>
+<td>Denso</td>
+<td>7B</td>
+<td>7B</td>
+<td>2K</td>
+<td>Muy limitado</td>
+<td>Inicio de la era open weight moderna</td>
+</tr>
+<tr>
+<td><strong>Llama 2 13B / 33B</strong></td>
+<td>2023-2024</td>
+<td>Denso</td>
+<td>13B / 33B</td>
+<td>13B / 33B</td>
+<td>4K</td>
+<td>Bajo</td>
+<td>Cuantización masiva y primeras tareas útiles</td>
+</tr>
+<tr>
+<td><strong>Mixtral 8x7B</strong></td>
+<td>2024</td>
+<td>MoE</td>
+<td>47B</td>
+<td>13B</td>
+<td>32K</td>
+<td>Medio, con degradación notable</td>
+<td>Primer MoE popular realmente útil</td>
+</tr>
+<tr>
+<td><strong>Qwen 3.5 35B A3B</strong></td>
+<td>2025-2026</td>
+<td>MoE</td>
+<td>35B</td>
+<td>3B</td>
+<td>256K</td>
+<td>Bueno hasta ~64K</td>
+<td>Excelente relación calidad / costo activo</td>
+</tr>
+<tr>
+<td><strong>GLM-4.7 Flash</strong></td>
+<td>2025-2026</td>
+<td>MoE</td>
+<td>30B</td>
+<td>3B</td>
+<td>128K+</td>
+<td>Bueno hasta ~64K</td>
+<td>Tool use, coding y tareas multi-step</td>
+</tr>
+<tr>
+<td><strong>Gemma 3 27B</strong></td>
+<td>2025-2026</td>
+<td>Denso</td>
+<td>27B</td>
+<td>27B</td>
+<td>128K</td>
+<td>Bueno en tareas largas, con caída después</td>
+<td>Muy buen equilibrio entre calidad y despliegue local</td>
+</tr>
+<tr>
+<td><strong>GPT-OSS 120B</strong></td>
+<td>2025-2026</td>
+<td>MoE</td>
+<td>120B</td>
+<td>~5B activos</td>
+<td>128K</td>
+<td>Flojo para agentes largos, problemas cerca de ~20K</td>
+<td>Mucha capacidad total, pero atención frágil en uso agentic</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>Futuro: el cuello de botella no es solo el tamaño, es la atención (aprox. 2026 en adelante)</h2>
+<p>El mayor problema para usar estos modelos dentro de <strong>agentes reales</strong> no es solamente la cantidad de parámetros.<br />
+El problema más profundo sigue siendo el <strong>mecanismo de atención</strong>.</p>
+<p>La atención completa es cara en cómputo y en memoria.<br />
+A medida que crece el contexto, el costo se vuelve muy difícil de sostener. Por eso aparecen distintas estrategias para abaratar:</p>
+<ul>
+<li>sliding window attention,</li>
+<li>attention local con capas globales intercaladas,</li>
+<li>compresión de KV cache,</li>
+<li>variantes lineales o semilineales,</li>
+<li>sparsity,</li>
+<li>y varios trucos de extensión por RoPE o interpolación.</li>
+</ul>
+<p>Todas estas técnicas son útiles.<br />
+Pero el problema es que el “contexto largo” termina siendo más <strong>nominal</strong> que <strong>efectivamente usable</strong>.</p>
+<h3>El límite práctico en agentes</h3>
+<p>En tareas agentic largas, no basta con que el modelo acepte 128K o 256K tokens en la ficha técnica.<br />
+Lo importante es cuánto de ese contexto sigue siendo <strong>operativamente confiable</strong>.</p>
+<p>La forma más clara de verlo no suele ser en una respuesta de chat normal, sino en algo más exigente:</p>
+<ul>
+<li>tools definidas en el system prompt,</li>
+<li>esquemas JSON precisos,</li>
+<li>secuencias multi-step,</li>
+<li>y memoria de restricciones establecidas muchos miles de tokens atrás.</li>
+</ul>
+<p>Cuando el contexto se vuelve demasiado largo, el modelo puede:</p>
+<ul>
+<li>olvidar una herramienta definida al comienzo,</li>
+<li>invocar una con argumentos incompletos,</li>
+<li>mezclar dos esquemas distintos,</li>
+<li>o responder en lenguaje natural cuando debía ejecutar una llamada estructurada.</li>
+</ul>
+<p>Ese tipo de error es mucho más grave para un agente que para un chatbot.<br />
+Un chatbot puede “sonar razonable” aunque se haya degradado.<br />
+Un agente deja de ser útil en el momento en que falla una invocación.</p>
+<h3>Qué espero del futuro</h3>
+<p>El futuro de los open weight LLMs para agentes probablemente no dependa solo de hacerlos más grandes.<br />
+Dependerá de resolver mejor alguno de estos frentes:</p>
+<ul>
+<li><strong>atención larga realmente usable</strong>, no solo publicitada,</li>
+<li><strong>mejor manejo de memoria operativa</strong> en contextos extensos,</li>
+<li><strong>tool-calling más robusto bajo saturación de contexto</strong>,</li>
+</ul>
+<p>Mi impresión es que el siguiente gran salto no será simplemente “otro modelo con más benchmark score”.<br />
+Será un modelo o una arquitectura capaz de sostener durante mucho más tiempo:</p>
+<ul>
+<li>instrucciones,</li>
+<li>herramientas,</li>
+<li>objetivos intermedios,</li>
+<li>resultados previos,</li>
+<li>y consistencia estructural.</li>
+</ul>
+<p>Es decir: no solo más inteligencia medida en tests, sino más <strong>estabilidad operativa</strong>.</p>
+<hr />
+<h2>Conclusión</h2>
+<p>A pesar que en varias ocaciones parecía que la evolución se había detenido por el tiempo de salto entre versiones de modelos provistas por las empresas importantes por detrás seguía una evolución invisible que no se detuvo en ningún momento</p>
+<p>En el pasado celebrábamos que un modelo no rompiera un JSON simple.<br />
+En el presente discutimos cuantización, parámetros activos, throughput, ventanas de 128K y tool-calling.<br />
+En el futuro, la pregunta central no será únicamente cuán bueno es un modelo, sino cuánto contexto puede usar sin dejar de ser confiable como agente.</p>
+<p>Y probablemente ese sea el verdadero criterio para medir la próxima etapa.</p>
+<h2>Referencias</h2>
+<ul>
+<li>Meta AI, <em>LLaMA: Open and Efficient Foundation Language Models</em> (2023): <a href="https://arxiv.org/abs/2302.13971">https://arxiv.org/abs/2302.13971</a></li>
+<li>Qwen Team, <em>Qwen3: Think Deeper, Act Faster</em> (2025): <a href="https://qwenlm.github.io/blog/qwen3/">https://qwenlm.github.io/blog/qwen3/</a></li>
+<li>Z.ai, <em>GLM-4.7-Flash model card</em> (consultado el 8 de abril de 2026): <a href="https://huggingface.co/zai-org/GLM-4.7-Flash">https://huggingface.co/zai-org/GLM-4.7-Flash</a></li>
+<li>Google, <em>Introducing Gemma 3</em> (12 de marzo de 2025): <a href="https://blog.google/innovation-and-ai/technology/developers-tools/gemma-3/">https://blog.google/innovation-and-ai/technology/developers-tools/gemma-3/</a></li>
+</ul>
+</div></article></section><section class="container section-shell"><div class="section-heading-row reveal"><div><p class="section-kicker">Keep reading</p><h2 class="section-title">More articles written by Guillermo J. Montenegro</h2></div><p class="section-copy">A selection to keep exploring the same line of research and experience.</p></div><div class="related-grid"><a href="/en/articulos/model-as-function" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/model-as-function/preview-thumb.webp" alt="Preview of No sci-fi, no philosophy: Capabilities and Limits of Neural Networks" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>December 24, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">No sci-fi, no philosophy: Capabilities and Limits of Neural Networks</h3><p class="article-entry-description">Understanding neural networks as function approximators and their inherent limits.</p></div></a><a href="/en/articulos/tool-calling" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/tool-calling/preview-thumb.webp" alt="Preview of Tools for LLMs step by step" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 29, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Tools for LLMs step by step</h3><p class="article-entry-description">Step‑by‑step guide on how system prompts define tool usage in large language models, with three difficulty levels covering basic calls, streaming inference, and token‑level fine‑tuning.</p></div></a><a href="/en/articulos/deterministic-LLM" class="article-mini-card card reveal card-link"><div class="article-mini-media"><img src="/assets/articles/deterministic-LLM/preview-thumb.webp" alt="Preview of Determinism in LLMs" class="cover-image" /></div><div class="article-mini-content"><div class="meta-row"><span>September 19, 2025</span><span>By Guillermo J. Montenegro</span></div><h3 class="article-entry-title">Determinism in LLMs</h3><p class="article-entry-description">How to improve reproducibility in large language models.</p></div></a></div></section></main>
+<script src="/js/theme.js" defer></script>
+<script src="/js/menu.js" defer></script>
+<script src="/js/local-time.js" defer></script>
+<script src="/js/motion.js" defer></script>
+<script src="/js/wasm-bg.js" defer></script>
+</body>
+</html>

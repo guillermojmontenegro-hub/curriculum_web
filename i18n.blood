@@ -1,0 +1,429 @@
+namespace pagina_curriculum
+
+// Diccionario ES/EN completo. Transcripción fiel de `lib/i18n.ts`.
+//
+// `resultsSummary` era una función en el original; aquí vive como
+// `results_summary(locale, count)` porque los structs de Blood no llevan
+// closures. El resto de campos son cadenas literales idénticas al original.
+
+pub struct NavStrings {
+    experience: str,
+    skills: str,
+    contact: str,
+    articles: str,
+    consulting: str,
+}
+
+pub struct HomeStats {
+    experienceLabel: str,
+    experienceDetail: str,
+    articlesLabel: str,
+    articlesDetail: str,
+    topicsLabel: str,
+    topicsDetail: str,
+}
+
+pub struct HomeStrings {
+    heroKicker: str,
+    heroTitle: str,
+    contactMe: str,
+    exploreArticles: str,
+    stats: HomeStats,
+    spotlightKicker: str,
+    spotlightTitle: str,
+    spotlightCopy: str,
+    viewFullLibrary: str,
+    experienceKicker: str,
+    experienceTitle: str,
+    experienceCopy: str,
+    skillsKicker: str,
+    skillsTitle: str,
+    projectsKicker: str,
+    projectsTitle: str,
+    articlesKicker: str,
+    articlesTitle: str,
+    articlesCopy: str,
+    readArticle: str,
+    articleArchiveTitle: str,
+    articleArchiveCopy: str,
+    openArticlesLibrary: str,
+    discussProjects: str,
+    educationKicker: str,
+    educationTitle: str,
+    languagesKicker: str,
+    languagesTitle: str,
+    contactKicker: str,
+    contactTitle: str,
+    contactCopy: str,
+    linkedinProfile: str,
+    location: str,
+    writeToMe: str,
+    viewLinkedin: str,
+    viewGithub: str,
+    writtenBy: str,
+    previewAlt: str,
+}
+
+pub struct ArticlesStrings {
+    backToProfile: str,
+    libraryKicker: str,
+    libraryTitle: str,
+    libraryCopy: str,
+    ownArticles: str,
+    topicsToExplore: str,
+    experienceLinkedContent: str,
+    whyLibraryMatters: str,
+    whyLibraryCopy: str,
+    loadingTitle: str,
+    loadingCopy: str,
+    searchLabel: str,
+    searchPlaceholder: str,
+    clearFilters: str,
+    all: str,
+    featured: str,
+    openArticle: str,
+    read: str,
+    noResultsTitle: str,
+    noResultsCopy: str,
+    writtenBy: str,
+    by: str,
+    previewAlt: str,
+}
+
+pub struct ArticleDetailStrings {
+    backToArticles: str,
+    articleKicker: str,
+    professionalExperienceTitle: str,
+    professionalExperienceCopy: str,
+    guidedReadingKicker: str,
+    guidedReadingTitle: str,
+    guidedReadingCopy: str,
+    viewAllArticles: str,
+    contactMe: str,
+    keepReadingKicker: str,
+    keepReadingTitle: str,
+    keepReadingCopy: str,
+    writtenBy: str,
+    by: str,
+    previewAlt: str,
+    notFoundTitle: str,
+}
+
+pub struct Dictionary {
+    localeSwitchLabel: str,
+    themeToggleToLight: str,
+    themeToggleToDark: str,
+    brandSubtitle: str,
+    nav: NavStrings,
+    home: HomeStrings,
+    articles: ArticlesStrings,
+    articleDetail: ArticleDetailStrings,
+}
+
+pub fn dictionary(locale: Locale) -> Dictionary {
+    if locale is .En {
+        dictionary_en()
+    } else {
+        dictionary_es()
+    }
+}
+
+fn dictionary_es() -> Dictionary {
+    Dictionary {
+        localeSwitchLabel: "English",
+        themeToggleToLight: "Cambiar a modo claro",
+        themeToggleToDark: "Cambiar a modo oscuro",
+        brandSubtitle: "IA aplicada, software y contenido técnico",
+        nav: NavStrings {
+            experience: "Experiencia",
+            skills: "Tecnologías",
+            contact: "Contacto",
+            articles: "Artículos",
+            consulting: "Consultoría",
+        },
+        home: HomeStrings {
+            heroKicker: "Perfil profesional",
+            heroTitle:
+                "Mobile, Web Full Stack y AI Engineer con mas de 15 años de experiencia.",
+            contactMe: "Contactarme",
+            exploreArticles: "Explorar articulos",
+            stats: HomeStats {
+                experienceLabel: "Etapas profesionales",
+                experienceDetail:
+                    "Experiencia cruzando mobile, web, investigacion y producto.",
+                articlesLabel: "Articulos técnicos propios",
+                articlesDetail:
+                    "Contenido escrito por mi para documentar ideas, pruebas y aprendizajes.",
+                topicsLabel: "Temas publicados",
+                topicsDetail:
+                    "LLMs, agentes, modelos locales, redes neuronales y tool calling.",
+            },
+            spotlightKicker: "Publicaciones tecnicas",
+            spotlightTitle: "Articulos escritos por",
+            spotlightCopy:
+                "Notas, guias y articulos sobre IA aplicada, agentes y desarrollo de software a partir de investigacion y experiencia practica.",
+            viewFullLibrary: "Ver biblioteca completa",
+            experienceKicker: "Experiencia",
+            experienceTitle:
+                "Trayectoria construida entre desarrollo, investigacion y entrega real de producto.",
+            experienceCopy:
+                "Mi perfil combina años de software engineering con una etapa reciente de investigacion aplicada en IA, siempre con foco en convertir exploracion tecnica en soluciones utilizables.",
+            skillsKicker: "Skills",
+            skillsTitle:
+                "Stack amplio, con una base fuerte en software y una capa actual muy marcada en IA.",
+            projectsKicker: "Proyectos y productos",
+            projectsTitle:
+                "Lineas de trabajo donde aporto investigacion, implementacion y criterio técnico.",
+            articlesKicker: "Articulos propios",
+            articlesTitle:
+                "Escritura tecnica como extension directa de mi experiencia.",
+            articlesCopy:
+                "Cada articulo esta pensado para que quien visita el sitio entienda rapido que escribo sobre lo que realmente investigo, implemento y discuto en mi trabajo.",
+            readArticle: "Leer articulo",
+            articleArchiveTitle: "Queres ver todo el archivo?",
+            articleArchiveCopy:
+                "La biblioteca completa incluye notas conceptuales, guias y articulos de investigacion aplicada.",
+            openArticlesLibrary: "Abrir biblioteca de articulos",
+            discussProjects: "Hablemos de proyectos",
+            educationKicker: "Educacion",
+            educationTitle:
+                "Base tecnica formal y aprendizaje continuo sostenido por experiencia real.",
+            languagesKicker: "Idiomas",
+            languagesTitle:
+                "Trabajo y documentacion tecnica en contextos multiculturales.",
+            contactKicker: "Contacto",
+            contactTitle:
+                "Disponible para proyectos, consultoria, investigacion aplicada y colaboraciones tecnicas.",
+            contactCopy:
+                "Si queres trabajar conmigo o profundizar sobre alguno de los articulos, podemos seguir la conversacion por correo, LinkedIn o GitHub.",
+            linkedinProfile: "Ver perfil profesional",
+            location: "Ubicacion",
+            writeToMe: "Escribirme",
+            viewLinkedin: "Ver LinkedIn",
+            viewGithub: "Ver GitHub",
+            writtenBy: "Escrito por",
+            previewAlt: "Preview de",
+        },
+        articles: ArticlesStrings {
+            backToProfile: "← Volver al perfil",
+            libraryKicker: "Biblioteca de articulos",
+            libraryTitle: "Articulos escritos por",
+            libraryCopy:
+                "Esta seccion muestra una parte central de mi experiencia: investigacion aplicada, criterio técnico y capacidad para explicar con claridad lo que experimento, construyo y aprendo.",
+            ownArticles: "articulos técnicos propios",
+            topicsToExplore: "articulos disponibles para explorar",
+            experienceLinkedContent:
+                "contenido vinculado a mi experiencia y mirada profesional",
+            whyLibraryMatters: "Por que esta biblioteca importa",
+            whyLibraryCopy:
+                "No es una coleccion aislada de posts. Son articulos que escribi para dejar evidencia de mi forma de pensar, investigar y resolver problemas en IA, agentes, modelos y desarrollo de software.",
+            loadingTitle: "Cargando explorador de articulos...",
+            loadingCopy:
+                "Preparando la busqueda y los accesos rapidos a todo el contenido.",
+            searchLabel: "Buscar por titulo o descripcion",
+            searchPlaceholder: "Ej: determinismo, agentes, modelos locales...",
+            clearFilters: "Limpiar busqueda",
+            all: "Todos",
+            featured: "Articulo destacado",
+            openArticle: "Abrir articulo",
+            read: "Leer",
+            noResultsTitle: "No encontre articulos con ese filtro.",
+            noResultsCopy:
+                "Probá otra palabra clave para recorrer el contenido completo.",
+            writtenBy: "Escrito por",
+            by: "Por",
+            previewAlt: "Preview de",
+        },
+        articleDetail: ArticleDetailStrings {
+            backToArticles: "← Volver a articulos",
+            articleKicker: "Articulo técnico propio",
+            professionalExperienceTitle: "Parte de mi experiencia profesional",
+            professionalExperienceCopy:
+                "Este articulo forma parte de mi trabajo documentando investigacion aplicada, pruebas tecnicas y marcos de pensamiento relacionados con IA y desarrollo de software.",
+            guidedReadingKicker: "Lectura guiada",
+            guidedReadingTitle:
+                "Este texto refleja como investigo y comunico problemas técnicos.",
+            guidedReadingCopy:
+                "Si queres ver mas contenido con la misma linea, la biblioteca completa agrupa estos articulos como parte de mi experiencia en IA aplicada y arquitectura de software.",
+            viewAllArticles: "Ver todos los articulos",
+            contactMe: "Contactarme",
+            keepReadingKicker: "Seguir leyendo",
+            keepReadingTitle: "Mas articulos escritos por",
+            keepReadingCopy:
+                "Una seleccion para seguir recorriendo la misma linea de investigacion y experiencia.",
+            writtenBy: "Escrito por",
+            by: "Por",
+            previewAlt: "Preview de",
+            notFoundTitle: "Artículo no encontrado",
+        },
+    }
+}
+
+fn dictionary_en() -> Dictionary {
+    Dictionary {
+        localeSwitchLabel: "Español",
+        themeToggleToLight: "Switch to light mode",
+        themeToggleToDark: "Switch to dark mode",
+        brandSubtitle: "Applied AI, software, and technical writing",
+        nav: NavStrings {
+            experience: "Experience",
+            skills: "Skills",
+            contact: "Contact",
+            articles: "Articles",
+            consulting: "Consulting",
+        },
+        home: HomeStrings {
+            heroKicker: "Professional profile",
+            heroTitle:
+                "Mobile, Web Full Stack, and AI Engineer with more than 15 years of experience.",
+            contactMe: "Contact me",
+            exploreArticles: "Explore articles",
+            stats: HomeStats {
+                experienceLabel: "Career stages",
+                experienceDetail:
+                    "Experience across mobile, web, research, and product work.",
+                articlesLabel: "Original technical articles",
+                articlesDetail:
+                    "Content written by me to document ideas, experiments, and learnings.",
+                topicsLabel: "Published topics",
+                topicsDetail:
+                    "LLMs, agents, local models, neural networks, and tool calling.",
+            },
+            spotlightKicker: "Technical publications",
+            spotlightTitle: "Articles written by",
+            spotlightCopy:
+                "Notes, guides, and articles about applied AI, agents, and software development grounded in research and hands-on experience.",
+            viewFullLibrary: "View full library",
+            experienceKicker: "Experience",
+            experienceTitle:
+                "A path built across development, research, and real product delivery.",
+            experienceCopy:
+                "My profile combines years of software engineering with a recent stage in applied AI research, always focused on turning technical exploration into usable solutions.",
+            skillsKicker: "Skills",
+            skillsTitle:
+                "A broad stack with a strong software foundation and a current emphasis on AI.",
+            projectsKicker: "Projects and products",
+            projectsTitle:
+                "Workstreams where I contribute research, implementation, and technical judgment.",
+            articlesKicker: "Original articles",
+            articlesTitle:
+                "Technical writing as a direct extension of my experience.",
+            articlesCopy:
+                "Each article is meant to quickly show visitors that I write about what I actually research, build, and discuss in my work.",
+            readArticle: "Read article",
+            articleArchiveTitle: "Want to see the full archive?",
+            articleArchiveCopy:
+                "The full library includes conceptual notes, guides, and applied research articles.",
+            openArticlesLibrary: "Open article library",
+            discussProjects: "Let's talk about projects",
+            educationKicker: "Education",
+            educationTitle:
+                "Formal technical foundations and continuous learning sustained by real experience.",
+            languagesKicker: "Languages",
+            languagesTitle:
+                "I work and produce technical documentation in multicultural contexts.",
+            contactKicker: "Contact",
+            contactTitle:
+                "Available for projects, consulting, applied research, and technical collaborations.",
+            contactCopy:
+                "If you'd like to work with me or go deeper on any of the articles, we can continue the conversation by email, LinkedIn, or GitHub.",
+            linkedinProfile: "View professional profile",
+            location: "Location",
+            writeToMe: "Email me",
+            viewLinkedin: "View LinkedIn",
+            viewGithub: "View GitHub",
+            writtenBy: "Written by",
+            previewAlt: "Preview of",
+        },
+        articles: ArticlesStrings {
+            backToProfile: "← Back to profile",
+            libraryKicker: "Article library",
+            libraryTitle: "Articles written by",
+            libraryCopy:
+                "This section shows a central part of my experience: applied research, technical judgment, and the ability to clearly explain what I experiment with, build, and learn.",
+            ownArticles: "original technical articles",
+            topicsToExplore: "available articles to explore",
+            experienceLinkedContent:
+                "content directly connected to my experience and professional perspective",
+            whyLibraryMatters: "Why this library matters",
+            whyLibraryCopy:
+                "This is not an isolated collection of posts. These are articles I wrote to show how I think, research, and solve problems in AI, agents, models, and software development.",
+            loadingTitle: "Loading article explorer...",
+            loadingCopy:
+                "Preparing search and quick access to all the content.",
+            searchLabel: "Search by title or description",
+            searchPlaceholder: "Example: determinism, agents, local models...",
+            clearFilters: "Clear search",
+            all: "All",
+            featured: "Featured article",
+            openArticle: "Open article",
+            read: "Read",
+            noResultsTitle: "I couldn't find articles for that filter.",
+            noResultsCopy:
+                "Try another keyword to browse the full library.",
+            writtenBy: "Written by",
+            by: "By",
+            previewAlt: "Preview of",
+        },
+        articleDetail: ArticleDetailStrings {
+            backToArticles: "← Back to articles",
+            articleKicker: "Original technical article",
+            professionalExperienceTitle: "Part of my professional experience",
+            professionalExperienceCopy:
+                "This article is part of my work documenting applied research, technical experiments, and thinking frameworks related to AI and software development.",
+            guidedReadingKicker: "Guided reading",
+            guidedReadingTitle:
+                "This text reflects how I research and communicate technical problems.",
+            guidedReadingCopy:
+                "If you want to explore more content in the same direction, the full library brings these articles together as part of my experience in applied AI and software architecture.",
+            viewAllArticles: "View all articles",
+            contactMe: "Contact me",
+            keepReadingKicker: "Keep reading",
+            keepReadingTitle: "More articles written by",
+            keepReadingCopy:
+                "A selection to keep exploring the same line of research and experience.",
+            writtenBy: "Written by",
+            by: "By",
+            previewAlt: "Preview of",
+            notFoundTitle: "Article not found",
+        },
+    }
+}
+
+/// Equivalente a `copy.articles.resultsSummary(count)`:
+/// ES `"{n} articulo[s] visible[s]"`, EN `"{n} visible article[s]"`.
+pub fn results_summary(locale: Locale, count: u64) -> str {
+    let plural = if count == 1 { "" } else { "s" }
+    if locale is .Es {
+        "${count} articulo${plural} visible${plural}"
+    } else {
+        "${count} visible article${plural}"
+    }
+}
+
+test "diccionario es" {
+    let d = dictionary(.Es)
+    assert d.localeSwitchLabel == "English"
+    assert d.nav.skills == "Tecnologías"
+    assert d.home.stats.topicsDetail ==
+        "LLMs, agentes, modelos locales, redes neuronales y tool calling."
+    assert d.articles.backToProfile == "← Volver al perfil"
+    assert d.articleDetail.notFoundTitle == "Artículo no encontrado"
+}
+
+test "diccionario en" {
+    let d = dictionary(.En)
+    assert d.localeSwitchLabel == "Español"
+    assert d.nav.consulting == "Consulting"
+    assert d.home.heroTitle ==
+        "Mobile, Web Full Stack, and AI Engineer with more than 15 years of experience."
+    assert d.articles.noResultsTitle == "I couldn't find articles for that filter."
+    assert d.articleDetail.keepReadingTitle == "More articles written by"
+}
+
+test "resumen de resultados" {
+    assert results_summary(.Es, 1) == "1 articulo visible"
+    assert results_summary(.Es, 7) == "7 articulos visibles"
+    assert results_summary(.En, 1) == "1 visible article"
+    assert results_summary(.En, 7) == "7 visible articles"
+}

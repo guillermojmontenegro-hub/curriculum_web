@@ -1,0 +1,14 @@
+/* Fondo WASM (contrato en docs/wasm-background.md). Capas, de abajo hacia
+   arriba: fondo de html (raíz) → decorados ::before en z:-1 → canvas →
+   contenido posicionado y texto. Por eso el canvas vive en z:0 (no en -1):
+   así queda sobre los paneles decorativos y bajo el contenido. Si no hay
+   módulo, la página se ve igual (degradación suave). */
+#wasm-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}

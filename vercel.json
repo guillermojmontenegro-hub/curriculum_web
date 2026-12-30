@@ -1,0 +1,9 @@
+{
+  "$schema": "https://vercel.com/schema/vvercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "out",
+  "cleanUrls": false,
+  "trailingSlash": false
+}
